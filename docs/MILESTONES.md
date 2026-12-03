@@ -9,8 +9,9 @@
   the demo animation; brushes and history persist in the browser; export PNG tip and
   grain; and a first `.abr` file (tip + spacing) opens in Photoshop or the
   Photoshop-script fallback is chosen. Spec: `docs/specs/001-breed-and-test.md`.
-- Status: active. Progress (2026-12-03): everything above is built except a history
-  tree (only Back). The `.abr` imports and paints in Photoshop (checked by the user).
+- Status: active. Progress (2026-12-03): everything above is built, including the history
+  tree (branching snapshots). The `.abr` imports and paints in Photoshop (checked by the
+  user). Left: the user's feedback on focused rounds and the history tree.
 
 ## M2: Full Photoshop export
 - Goals: G2

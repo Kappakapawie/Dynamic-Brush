@@ -49,6 +49,8 @@ export type BreedOptions = {
    * cards are chosen to LOOK different, not just to have different numbers.
    */
   look?: (b: Brush) => ArrayLike<number>
+  /** Per card: which steps it varies and how strongly (overrides `step` and the spread). */
+  plan?: { steps: StepId[]; strength: number }[]
 }
 
 /**
@@ -186,27 +188,64 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
   // a card that barely paints is a wasted choice: needs at least 60% of the parent's paint
   const minInk = looks ? inkOf(looks[0]) * 0.6 : 0
   for (let k = 1; k < count; k++) {
-    const strength = opts.explore ? WILD : (opts.fine ? FINE : SPREAD)[(k - 1) % SPREAD.length]
+    const slot = opts.plan?.[k - 1]
+    const slotSteps = slot ? slot.steps : steps
+    const slotGenes = slot ? slot.steps.flatMap((st) => genesOf(st)).filter((g) => !locks.has(g.id)) : genes
+    const strength = slot ? slot.strength : opts.explore ? WILD : (opts.fine ? FINE : SPREAD)[(k - 1) % SPREAD.length]
     let best: Brush | null = null
     let bestLook: ArrayLike<number> | undefined
     let bestD = -1
     // a few tries per card; with a look, keep trying (up to 12) while every try is too faint
     for (let tries = 0; tries < 3 || (looks && bestD < 0 && tries < 12); tries++) {
-      const c = child(parents, genes, strength, nudge, steps, locks, r)
+      const c = child(parents, slotGenes, strength, nudge, slotSteps, locks, r)
+      if (slot) for (const id of ENABLERS[slotSteps.length === 1 ? slotSteps[0] : ''] ?? []) if (!locks.has(id)) c[id] = true
       const cLook = opts.look?.(c)
-      let d = Math.min(...out.map((o, j) => (looks && cLook ? pixelDistance(looks[j], cLook) : distance(o, c, genes))))
+      let d = Math.min(...out.map((o, j) => (looks && cLook ? pixelDistance(looks[j], cLook) : distance(o, c, slotGenes))))
       if (cLook && inkOf(cLook) < minInk) d = -0.5 // only if every try is this faint
       if (d > bestD) { best = c; bestD = d; bestLook = cLook }
     }
     if (looks) looks.push(bestLook!)
     // never return a plain copy of a card already shown
-    if (distance(best!, out[0], genes) === 0 && genes.length > 0) {
-      const g = r.pick(genes)
+    if (distance(best!, out[0], slotGenes) === 0 && slotGenes.length > 0) {
+      const g = r.pick(slotGenes)
       best![g.id] = g.kind === 'bool' ? !best![g.id] : reroll(g, r)
     }
     out.push(best!)
   }
   return out
+}
+
+/** Switches a one-step focus turns on, so the card actually shows that part. */
+const ENABLERS: Record<string, string[]> = { colour: ['colorOn'] }
+
+/** What a card in an Explore round shows, in plain words. */
+export type ExploreTag = 'close' | 'shape' | 'texture' | 'motion' | 'colour' | 'flow' | 'wild'
+export const TAG_LABELS: Record<ExploreTag, string> = {
+  close: 'A little different', shape: 'New shape', texture: 'New texture', motion: 'New motion',
+  colour: 'New colour', flow: 'New flow', wild: 'Something new',
+}
+
+/**
+ * One Explore round. The app plays with the locks itself: most cards keep your brush and
+ * change one part (a new texture, new motion, a new tip shape...), so each card answers
+ * "what if this part were different?"; one card is a small step and the rest are wild.
+ * Parts the user keeps are never changed. Returns the nine brushes and a tag per card
+ * (null for card 0, your brush).
+ */
+export function exploreRound(parents: Brush[], kept: readonly string[], seed: number, opts: { look?: BreedOptions['look']; nudge?: string } = {}): { brushes: Brush[]; tags: (ExploreTag | null)[] } {
+  const free = ASPECTS.filter((a) => !kept.includes(a.id))
+  if (free.length === 0) return { brushes: [{ ...parents[0] }], tags: [null] }
+  // texture and shape change a brush the most, so they get a second card when there is room
+  const order = ['texture', 'shape', 'motion', 'colour', 'flow', 'texture', 'shape']
+  const focused = order.map((id) => free.find((a) => a.id === id)).filter((a): a is (typeof free)[number] => !!a)
+  const plan: { steps: StepId[]; strength: number }[] = []
+  const tags: ExploreTag[] = []
+  const all = free.flatMap((a) => a.steps)
+  plan.push({ steps: all, strength: 0.25 }); tags.push('close')
+  for (const a of focused.slice(0, Math.min(focused.length, 5))) { plan.push({ steps: a.steps, strength: WILD }); tags.push(a.id as ExploreTag) }
+  while (plan.length < 8) { plan.push({ steps: all, strength: WILD }); tags.push('wild') }
+  const brushes = breed(parents, { step: all, plan, look: opts.look, nudge: opts.nudge }, seed)
+  return { brushes, tags: [null, ...tags] } // card 0 is your brush
 }
 
 /** Every step: what Explore varies when nothing is kept. */

@@ -30,4 +30,11 @@ Newest at the top. Each entry: date, done, next, blockers, spec status.
   mode (decision 0008). Then: start-screen previews of every material, card labels in plain words, 16
   procedural textures (decision 0009) and 4 new materials (bark rub, stone, crosshatch,
   watercolour); cards in a round now differ in tip and texture, not only numbers.
+- **Then:** focused Explore rounds (each card changes one part and says which, decision
+  0010) and a branching history tree of snapshots. Rounds had become slow (nine cards
+  ~1.2 s in the browser); tips and grain are now built at the resolution the card needs
+  and the noise hash is unrolled: nine cards ~270 ms, a whole round under 1 s. Fixed
+  draft grain being tiled 16x too small. 47 unit tests, e2e passes.
+- **Next:** the user tries focused rounds and the history tree, and says what was
+  interesting about keeping parts; the side-by-side Photoshop check (M2).
 - **Spec status:** 002 in progress (export and calibration done, side-by-side check left). 001 in progress. Tickets 01, 02 and 04 done; 03 and 05-09 in progress.

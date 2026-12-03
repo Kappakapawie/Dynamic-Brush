@@ -34,9 +34,14 @@ colour and blend mode. Colour dynamics vary the colour per dab.
 
 **Explore (the main screen).** Every card is a whole brush: breeding varies every step
 that is not kept. The player keeps parts in plain words (Shape = tip; Texture = grain +
-break-up; Motion = stroke + motion; Colour; Flow). Each round fans out from the pick:
-one close variation, three clear ones, four wild ones (`SPREAD`); clear cards often and wild cards always get a new tip form and texture, so the labels differ; it never narrows, so
-there is always a real choice. Fine-tune switches to small variations only (`FINE`).
+break-up; Motion = stroke + motion; Colour; Flow). Each round fans out from the pick
+(`exploreRound`): one close variation, then up to five focused cards that change ONE
+part each at full strength (texture, shape, motion, colour, flow; kept parts are
+skipped), then wild cards that change everything. Every card carries a tag
+("New texture", "New shape", "Wild"...), so the user sees what moved. Changing one part
+while the rest holds still is what made the user's experiments with keeping parts
+interesting, so every round does it for them. It never narrows, so there is always a
+real choice. Fine-tune switches to small variations only (`FINE`).
 "Surprise me" makes all eight wild. About 3 settings change in a close card, 9 in a
 clear one, 20 in a wild one.
 
@@ -49,6 +54,16 @@ rejected (retry up to 12 times), so no card is a near-empty stub.
 steps loop (after Flow comes Tip again). In the Motion step, a control that would be
 invisible gets its partner setting moved so it shows (angle control on a round tip gets
 a flatter tip, and so on); the Motion demo stroke tilts the pen so tilt controls show.
+
+**History tree.** Every round is a snapshot (`Snap`: pick, cards, tags, kept parts,
+mode). Clicking an older snapshot restores it; breeding from there starts a new branch
+instead of overwriting, so nothing chosen is ever lost (`layoutTree` draws the first
+child on the same row, branches on new rows). Capped at 400 snapshots, saved with the
+session.
+
+**Speed.** Building a new tip or texture is most of the cost of a card, so tips and
+grain are built at the lowest power-of-two resolution that still gives about one texel
+per screen pixel (`resFor`), and the noise hash is unrolled.
 
 Several picks: uniform crossover, then variation. Word nudges are named directions
 (sets of setting changes) applied to all children, filtered to the parts being varied.

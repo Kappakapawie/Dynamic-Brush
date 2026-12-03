@@ -12,6 +12,8 @@
     seed: number
     scene: Omit<SceneOptions, 'w' | 'h'>
     index: number
+    /** What this card changed, in plain words (Explore). */
+    tag?: string
     current?: boolean
     selected?: boolean
     simulate: boolean
@@ -22,7 +24,7 @@
     onexpand: () => void
     onrendered?: (ms: number) => void
   }
-  let { brush, seed, scene, index, current = false, selected = false, simulate, playToken = 0, onpick, ontoggle, onscribble, onexpand, onrendered }: Props = $props()
+  let { brush, seed, scene, index, tag, current = false, selected = false, simulate, playToken = 0, onpick, ontoggle, onscribble, onexpand, onrendered }: Props = $props()
 
   let el: HTMLCanvasElement
   let wrap: HTMLDivElement
@@ -180,7 +182,7 @@
     onpointercancel={() => { down = false; drawing = false; render() }}
     title="Click to breed from this brush · drag to draw with it"
   ></canvas>
-  {#if current}<span class="badge">Your brush</span>{/if}
+  {#if current}<span class="badge">Your brush</span>{:else if tag}<span class="badge tag">{tag}</span>{/if}
   <span class="label">{describe(brush)}</span>
   <div class="tools">
     <button class="icon" title="Play the demo" aria-label="Play demo" onclick={play}>▶</button>
@@ -206,6 +208,7 @@
     position: absolute; left: 8px; top: 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
     padding: 2px 8px; border-radius: 99px; background: var(--accent); color: var(--on-accent); pointer-events: none;
   }
+  .badge.tag { background: rgba(20, 19, 24, 0.62); color: #f3f0ea; font-weight: 500; }
   .label {
     position: absolute; left: 8px; bottom: 6px; max-width: calc(100% - 16px); font-size: 11px; line-height: 1.3;
     padding: 2px 8px; border-radius: 99px; background: rgba(20, 19, 24, 0.62); color: #f3f0ea; pointer-events: none;

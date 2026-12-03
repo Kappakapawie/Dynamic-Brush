@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { GENES, genesOf, materialBrush, type StepId, STEPS } from '../src/engine/brush'
-import { ALL_STEPS, breed, distance, firstGeneration, nudgesFor, stepsToVary } from '../src/engine/evolve'
+import { ALL_STEPS, ASPECTS, breed, distance, exploreRound, firstGeneration, nudgesFor, stepsToVary } from '../src/engine/evolve'
 
 const parent = materialBrush('charcoal')
 
@@ -114,6 +114,31 @@ describe('exploring', () => {
       without += closest(breed([parent], { step: 'tip' }, sd))
     }
     expect(withLook).toBeGreaterThan(without)
+  })
+})
+
+describe('Explore rounds (one part changes per card)', () => {
+  const steps = (id: string) => ASPECTS.find((a) => a.id === id)!.steps
+  it('tags every card and changes only the tagged part', () => {
+    const { brushes, tags } = exploreRound([parent], [], 7)
+    expect(brushes).toHaveLength(9)
+    expect(tags[0]).toBeNull()
+    expect(tags).toContain('texture')
+    expect(tags).toContain('shape')
+    expect(tags).toContain('wild')
+    brushes.forEach((b, i) => {
+      const t = tags[i]
+      if (!t || t === 'close' || t === 'wild') return
+      const own = new Set(steps(t))
+      for (const st of ALL_STEPS) if (!own.has(st)) for (const g of genesOf(st)) if (g.id !== 'colorOn') expect(b[g.id]).toEqual(parent[g.id])
+      expect(distance(b, parent, steps(t).flatMap((st) => genesOf(st)))).toBeGreaterThan(0)
+    })
+  })
+  it('never offers a part the user keeps', () => {
+    const { brushes, tags } = exploreRound([parent], ['shape', 'texture'], 8)
+    expect(tags).not.toContain('shape')
+    expect(tags).not.toContain('texture')
+    for (const b of brushes) for (const g of [...genesOf('tip'), ...genesOf('grain'), ...genesOf('breakup')]) if (!g.fixed) expect(b[g.id]).toEqual(parent[g.id])
   })
 })
 

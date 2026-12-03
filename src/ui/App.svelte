@@ -1,18 +1,24 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { type Brush, describe, genesOf, MATERIALS, materialBrush, type StepId, STEPS } from '../engine/brush'
-  import { ASPECTS, breed, firstGeneration, nudgesFor, stepsToVary } from '../engine/evolve'
+  import { ASPECTS, breed, type ExploreTag, exploreRound, nudgesFor, stepsToVary, TAG_LABELS } from '../engine/evolve'
   import type { Path } from '../engine/path'
   import { hashSeed } from '../engine/random'
   import BigCanvas from './BigCanvas.svelte'
   import Card from './Card.svelte'
   import ExportPanel from './ExportPanel.svelte'
+  import HistoryTree from './HistoryTree.svelte'
   import { get, set } from './store'
   import { renderScene } from './scene'
   import { blit, hexToRgb } from './util'
 
   type Mode = 'explore' | 'steps'
-  type Round = { mode: Mode; stepIdx: number; rounds: number; candidates: Brush[]; gen: number }
+  /** One snapshot in the undo tree: a round of nine, and everything needed to return to it. */
+  type Snap = {
+    id: number; parent: number | null; at: number
+    mode: Mode; stepIdx: number; rounds: number; kept: string[]; fine: boolean
+    candidates: Brush[]; tags: (ExploreTag | null)[]; gen: number
+  }
   type Saved = { id: string; name: string; brush: Brush; stepIdx: number; savedAt: number }
 
   // the step a brush must switch on to show anything new
@@ -29,7 +35,12 @@
   let lap = $state(1)
   let gen = $state(1)
   let candidates = $state<Brush[]>([])
-  let history = $state<Round[]>([])
+  /** What each card changed (Explore), shown on the card. */
+  let tags = $state<(ExploreTag | null)[]>([])
+  /** The undo tree: every round ever shown, linked to the round it grew from. */
+  let nodes = $state<Snap[]>([])
+  let currentId = $state<number | null>(null)
+  let showTree = $state(false)
   let visited = $state<number[]>([0])
   let locks = $state<string[]>([])
   let selected = $state<number[]>([])
@@ -60,19 +71,45 @@
   const lastRender = $derived(renderMs.length === 9 ? Math.round(renderMs.reduce((a, b) => a + b, 0)) : null)
   const seedOf = (i: number) => hashSeed(gen, i)
 
-  function remember() {
-    history = [...history.slice(-60), { mode, stepIdx, rounds, candidates, gen }]
-  }
+  const current = $derived(nodes.find((x) => x.id === currentId))
 
-  function setGeneration(kids: Brush[]) {
+  /** Show a new round of nine and record it in the undo tree as a child of the current round. */
+  function setGeneration(kids: Brush[], kidTags: (ExploreTag | null)[] = []) {
     candidates = kids
+    tags = kidTags
     gen++
     selected = []
     renderMs = []
+    const id = (nodes.at(-1)?.id ?? 0) + 1
+    const snap: Snap = {
+      id, parent: currentId, at: Date.now(),
+      mode, stepIdx, rounds, kept: [...kept], fine,
+      candidates: $state.snapshot(kids) as Brush[], tags: [...kidTags], gen,
+    }
+    nodes = [...nodes.slice(-399), snap]
+    currentId = id
+  }
+
+  /** Return to any round in the tree. Breeding from there starts a new branch; nothing is lost. */
+  function gotoSnap(id: number) {
+    const n = nodes.find((x) => x.id === id)
+    if (!n) return
+    mode = n.mode
+    stepIdx = n.stepIdx
+    rounds = n.rounds
+    kept = [...n.kept]
+    fine = n.fine
+    candidates = n.candidates
+    tags = n.tags
+    gen = n.gen
+    selected = []
+    renderMs = []
+    currentId = id
   }
 
   function start(materialId: string) {
-    history = []
+    nodes = []
+    currentId = null
     stepIdx = 0
     rounds = 0
     lap = 1
@@ -81,7 +118,8 @@
     mode = 'explore'
     kept = []
     fine = false
-    setGeneration(firstGeneration(materialBrush(materialId), Date.now() & 0xffff, lookFor('tip')))
+    const round = exploreRound([materialBrush(materialId)], [], Date.now() & 0xffff, { look: lookFor('tip') })
+    setGeneration(round.brushes, round.tags)
     started = true
   }
 
@@ -89,10 +127,17 @@
   const lookFor = (st: StepId) => (b: Brush) => renderScene(b, 5, { w: 60, h: 36, fg, bg, paper: hexToRgb(paperHex), plain: true, step: st, scribble: [], draft: true }).rgb
 
   function breedFrom(parents: Brush[], opts: { explore?: boolean; nudge?: string } = {}) {
-    remember()
     rounds++
+    const seed = hashSeed(gen, 77)
+    if (mode === 'explore' && !fine && !opts.explore) {
+      // the usual Explore round: one part changes per card
+      const round = exploreRound(parents, kept, seed, { look: lookFor(sceneStep), nudge: opts.nudge })
+      setGeneration(round.brushes, round.tags)
+      return
+    }
     const locked = mode === 'steps' ? new Set(locks) : new Set<string>()
-    setGeneration(breed(parents, { step: varySteps, locks: locked, explore: opts.explore, fine: fine && !opts.explore, nudge: opts.nudge, look: lookFor(sceneStep) }, hashSeed(gen, 77)))
+    const kids = breed(parents, { step: varySteps, locks: locked, explore: opts.explore, fine: fine && !opts.explore, nudge: opts.nudge, look: lookFor(sceneStep) }, seed)
+    setGeneration(kids, mode === 'explore' ? kids.map((_, i) => (i === 0 ? null : opts.explore ? 'wild' : 'close')) : [])
   }
 
   const pick = (i: number) => breedFrom([candidates[i]])
@@ -108,7 +153,6 @@
   function gotoStep(k: number, from: Brush = candidates[0]) {
     k = (k + STEPS.length) % STEPS.length
     if (k === stepIdx + 1 - STEPS.length) lap++
-    remember()
     stepIdx = k
     rounds = 0
     if (!visited.includes(k)) visited = [...visited, k]
@@ -123,15 +167,7 @@
   }
 
   function back() {
-    const last = history[history.length - 1]
-    if (!last) return
-    history = history.slice(0, -1)
-    mode = last.mode ?? 'explore'
-    stepIdx = last.stepIdx
-    rounds = last.rounds
-    candidates = last.candidates
-    gen = last.gen
-    selected = []
+    if (current?.parent != null) gotoSnap(current.parent)
   }
 
   function setMode(m: Mode) {
@@ -140,10 +176,10 @@
       mode = 'steps'
       gotoStep(stepIdx)
     } else {
-      remember()
-      mode = 'explore'
+        mode = 'explore'
       rounds = 0
-      setGeneration(breed([candidates[0]], { step: stepsToVary(kept), look: lookFor('tip') }, hashSeed(gen, 55)))
+      const round = exploreRound([candidates[0]], kept, hashSeed(gen, 55), { look: lookFor('tip') })
+      setGeneration(round.brushes, round.tags)
     }
   }
 
@@ -174,10 +210,12 @@
   function resume(s: Saved) {
     showLibrary = false
     started = true
-    history = []
+    nodes = []
+    currentId = null
     mode = 'explore'
     rounds = 0
-    setGeneration(breed([s.brush], { step: stepsToVary(kept), look: lookFor('tip') }, hashSeed(gen, 91)))
+    const round = exploreRound([s.brush], kept, hashSeed(gen, 91), { look: lookFor('tip') })
+    setGeneration(round.brushes, round.tags)
   }
 
   // persistence -----------------------------------------------------------------------
@@ -186,10 +224,12 @@
     saved = (await get<Saved[]>('saved')) ?? []
     if (sess && Array.isArray(sess.candidates) && sess.candidates.length) {
       ;({ stepIdx, rounds, gen, candidates, visited, locks, fgHex, bgHex, paperHex, plain, simulate, scribble } = sess as never)
+      tags = (sess.tags as (ExploreTag | null)[]) ?? []
       mode = (sess.mode as Mode) ?? 'explore'
       kept = (sess.kept as string[]) ?? []
       fine = !!sess.fine
-      history = (sess.history as Round[]) ?? []
+      nodes = (sess.nodes as Snap[]) ?? []
+      currentId = (sess.currentId as number) ?? nodes.at(-1)?.id ?? null
       started = true
     }
     loaded = true
@@ -197,7 +237,7 @@
 
   let saveTimer = 0
   $effect(() => {
-    const snap = $state.snapshot({ mode, kept, fine, stepIdx, rounds, gen, candidates, visited, locks, fgHex, bgHex, paperHex, plain, simulate, scribble, history: history.slice(-20) })
+    const snap = $state.snapshot({ mode, kept, fine, tags, stepIdx, rounds, gen, candidates, visited, locks, fgHex, bgHex, paperHex, plain, simulate, scribble, nodes, currentId })
     if (!loaded || !started) return
     clearTimeout(saveTimer)
     saveTimer = window.setTimeout(() => set('session', snap), 400)
@@ -300,7 +340,8 @@
         {/if}
       </div>
       <div class="actions">
-        <button onclick={back} disabled={history.length === 0} title="Back (Backspace)">↶ Back</button>
+        <button onclick={back} disabled={current?.parent == null} title="Back to the round before (Backspace)">↶ Back</button>
+        <button class:on={showTree} onclick={() => (showTree = !showTree)} title="Every brush you chose; click one to go back to it">History ({nodes.length})</button>
         <button onclick={explore} title="Nine wild new brushes (E)">✦ Surprise me</button>
         {#if mode === 'explore'}<button class:on={fine} onclick={() => (fine = !fine)} title="Only small changes from now on">{fine ? '✓ Fine-tune' : 'Fine-tune'}</button>{/if}
         {#if selected.length >= 2}<button class="primary" onclick={cross}>Cross {selected.length}</button>{/if}
@@ -320,6 +361,9 @@
       </div>
     </div>
 
+    {#if showTree}
+      <HistoryTree {nodes} {currentId} {fg} {bg} paper={hexToRgb(paperHex)} onselect={gotoSnap} />
+    {/if}
     {#if mode === 'explore'}
       <div class="keeps" aria-label="Keep">
         <span class="muted">Keep:</span>
@@ -349,6 +393,7 @@
           seed={seedOf(i)}
           {scene}
           index={i}
+          tag={tags[i] ? TAG_LABELS[tags[i]!] : undefined}
           current={i === 0}
           selected={selected.includes(i)}
           {simulate}
@@ -378,7 +423,7 @@
     paper={paperHex}
     onclose={() => (bigBrush = null)}
     onexport={(b) => (exporting = b)}
-    onuse={(b) => { bigBrush = null; remember(); const kids = [...candidates]; kids[0] = b; if (bigIndex) kids[bigIndex] = candidates[0]; setGeneration(kids) }}
+    onuse={(b) => { bigBrush = null; const kids = [...candidates]; kids[0] = b; if (bigIndex) kids[bigIndex] = candidates[0]; setGeneration(kids, tags.map((t, i) => (i === 0 ? null : t))) }}
   />
 {/if}
 {#if exporting}

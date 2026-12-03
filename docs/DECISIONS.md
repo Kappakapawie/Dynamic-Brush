@@ -29,3 +29,5 @@ The user found that picking a card made every later round nearly identical, and 
 ## 0009: Procedural texture library instead of photo textures
 The user asked for richer textures (paper, cardboard, bark, stone, crosshatch...). We generate them procedurally (value noise + tileable Worley cells), 16 types, rather than shipping photo textures: no licensing, seamless tiles, any seed gives a new variant, and they export to Photoshop as patterns the same way. Photo textures stay a backlog item (start from a photo).
 
+## 0010: Focused Explore rounds and a history tree
+The user noticed that keeping some parts (shape, texture or motion) and varying the rest gave the most interesting choices, and asked to always be able to go back to any earlier pick. So each Explore round now mixes one close card, cards that change exactly one part (tagged on the card), and wild cards; and linear Back is replaced by a branching history tree of snapshots, where choosing from an old snapshot opens a new branch.
