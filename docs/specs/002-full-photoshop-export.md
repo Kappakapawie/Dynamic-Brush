@@ -1,0 +1,97 @@
+Status: ready-for-agent
+Blocked by: None
+
+# 002: Full Photoshop export
+
+Milestone: M2. Goals: G2 (fidelity in Photoshop).
+
+## Problem Statement
+
+The `.abr` export (spec 001) carries the tip, shape dynamics, scattering, transfer, wet
+edges, noise and build-up, and the user confirmed it imports and paints in Photoshop,
+pen pressure included. Grain (Texture), Break-up (Dual Brush) and Colour variation
+(Color Dynamics) are bred and previewed but dropped on export, so the brush the user
+picked is not the brush they get.
+
+## Solution
+
+Write the missing sections into the `.abr`, using the layout of a reference brush the
+user exported from Photoshop with all three on (`tests/fixtures/ps-texture-dual-colour.abr`).
+The grain becomes a Photoshop pattern stored inside the same file; the break-up tip
+becomes a second sampled tip.
+
+## What the reference file shows
+
+Blocks: `samp` (two samples: main tip and dual tip), `patt` (one pattern), `desc`, and a
+trailing `phry` block (an empty `hierarchy` list; write it too).
+
+Preset keys, in order (new ones in **bold**):
+`Nm  `, `Brsh`, `useTipDynamics`, `flipX`, `flipY`, **`brushProjection`** (false),
+`minimumDiameter`, `minimumRoundness`, `tiltScale`, `szVr`, `angleDynamics`,
+`roundnessDynamics`, `useScatter` (+ its keys when on), **`dualBrush`**, `brushGroup`,
+`useTexture`, **texture keys**, `usePaintDynamics`, `prVr`, `opVr`, **`wtVr`**, **`mxVr`**,
+`useColorDynamics`, **colour keys**, `Wtdg`, `Nose`, `Rpt `, **`useBrushSize`** (true),
+**`useBrushPose`** (false), **`toolOptions`**.
+
+Every `brVr` also has **`Mnm `** (#Prc, the minimum).
+
+- **Dual brush** (`dualBrush` Objc `dualBrush`): `useDualBrush` bool, `Flip` bool, `Brsh`
+  (sampledBrush: `Dmtr` px, `Angl`, `Rndn`, `Nm  `, `Spcn`, `Intr`, `flipX`, `flipY`,
+  `sampledData` = the second sample's id), `BlnM` enum `BlnM`/mode, `useScatter`, `Cnt `
+  doub, `bothAxes`, `countDynamics`, `scatterDynamics` (brVr).
+- **Texture**: `TxtC` bool (texture each tip), `interpretation` bool (true), `textureBlendMode`
+  enum `BlnM`/mode, `textureDepth` #Prc, `minimumDepth` #Prc, `textureDepthDynamics` brVr,
+  `Txtr` (Objc `Ptrn`: `Nm  `, `Idnt` = pattern id), `textureScale` #Prc, `InvT` bool,
+  `protectTexture` bool, `textureBrightness` long, `textureContrast` long.
+- **Colour**: `clVr` brVr (foreground/background jitter + control), `H   ` #Prc (hue),
+  `Strt` #Prc (saturation), `Brgh` #Prc (brightness), `purity` #Prc, `colorDynamicsPerTip` bool.
+- **`toolOptions`** (Objc `PbTl`): `brushPreset` true, `flow` 100, `Smoo` 0, `Md` enum
+  BlnM/Nrml, `Opct` 100, smoothing keys as in the reference, `usePressureOverridesSize`
+  false, `usePressureOverridesOpacity` true, `useLegacy` false. Carries the bred blend
+  mode, opacity and flow (so "Include Tool Settings" works).
+- **Pattern** (`patt` entry): u32 length, u32 version 1, u32 mode 3 (RGB), u16 h, u16 w,
+  unicode name, pascal id (36 chars), then a VMAL list (version 3, rect, 24 channel slots,
+  3 written channels, 8-bit, RLE). Write the grain as RGB with three equal channels, like
+  the reference.
+- Blend mode enums: Height `Hght` and Overlay `Ovrl` are seen in the file. The others use
+  Photoshop's standard codes (Mltp, Sbtr, Drkn, CDdg, CBrn, linearBurn, hardMix,
+  linearHeight); check them by a round of imports.
+- Controls: size and opacity set to pen pressure read `bVTy` 2 (confirms our map). Angle
+  reads 6 (we map 6 = initial direction; the user confirms what they picked).
+
+## User Stories
+
+1. As a user, I want my grain in the exported brush, so that the texture I bred shows in Photoshop.
+2. As a user, I want my break-up in the exported brush, so that the broken edges I bred show in Photoshop.
+3. As a user, I want my colour variation in the exported brush, so that strokes shift colour as they did in the preview.
+4. As a user, I want the blend mode, opacity and flow to come with the brush, so that it paints the same without fiddling.
+5. As a user, I want a test file with one brush per texture mode and dual mode, so that I can check the modes in one go.
+
+## Implementation Decisions
+
+- `abr.ts` grows: write N samples, a `patt` block with any number of patterns, the
+  `phry` block, and the new preset keys above. The reader learns `patt` and the new keys.
+- The breakup tip (`dualRecipe`) is cropped like the main tip and stored as a second sample.
+- Pattern pixels: `makeGrain` after `grainAdjust`? No: export the raw grain and write
+  invert / brightness / contrast as Photoshop's own `InvT`, `textureBrightness`,
+  `textureContrast`, so the user can still edit them.
+- Grain scale: our grain tile is 128 px; `textureScale` = our scale relative to that tile.
+- The samples tool writes `dynamic-brush-modes.abr`: one brush per texture mode and per
+  dual mode, plus one with fade, tilt and direction controls, for the user to check.
+
+## Testing Decisions
+
+- Unit: the reader parses the Photoshop reference and finds the dual sample, the
+  pattern and every new key with the right value. A round trip writes and reads back a
+  brush with grain, dual and colour on, including pattern pixels.
+- Layout: our output and the reference have the same key order and block structure
+  (compared by the dump tool, like spec 001).
+- User check in Photoshop: the samples file imports; each mode looks like its name; tip
+  and pattern look like the preview.
+
+## Out of Scope
+
+Procreate export (M3), wet mixing (M4), calibrating our preview modes to match Photoshop
+pixel for pixel (backlog, needs reference strokes).
+
+## Comments
