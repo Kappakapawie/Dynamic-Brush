@@ -223,6 +223,8 @@ export const MIN_INK = 0.02
  * until the brush shows enough paint again. Locked settings are left alone.
  */
 const FADERS: { genes: string[]; fix: (c: Brush) => void }[] = [
+  // darkening blend modes vanish on dark paper (as in Photoshop)
+  { genes: ['blendMode'], fix: (c) => { if (c.blendMode !== 'normal') c.blendMode = 'normal' } },
   { genes: ['flow', 'opacity'], fix: (c) => { c.flow = Math.max(c.flow as number, 0.45); c.opacity = Math.max(c.opacity as number, 0.7) } },
   { genes: ['opacityControl', 'flowControl', 'sizeControl'], fix: (c) => { for (const k of ['opacityControl', 'flowControl', 'sizeControl']) if (c[k] === 'fade' || c[k] === 'tilt') c[k] = 'pressure' } },
   { genes: ['grainDepth', 'grainInvert', 'grainBrightness'], fix: (c) => { c.grainDepth = Math.min(c.grainDepth as number, 0.6); c.grainInvert = false; c.grainBrightness = Math.max(c.grainBrightness as number, 0) } },

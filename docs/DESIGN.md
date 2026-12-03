@@ -90,6 +90,16 @@ opacity, fade/tilt controls, grain depth and mode, scatter, colour jitter, spaci
 tips, texture off), touching only settings that card may vary; a parent that barely paints
 is repaired before breeding, so a faint pick can't spread.
 
+**Colours and themes.** A colour bar under the header: Brush colour (Photoshop foreground),
+Second colour (background: colour mixing, the test strip, the second stroke) and Paper,
+plus one-click themes (`src/ui/themes.ts`: Nature, Space, Beach, Fire, Neon city...) and a
+random "Surprise" pair. A Photoshop brush stores no colour, so the export panel says which
+foreground/background colours to set. Darkening blend modes vanish on dark paper (as in
+Photoshop), so the faint-card repair can switch the blend mode back to Normal.
+
+**Explanations everywhere.** Every control has a mouse-over explanation (texts in
+`src/ui/hints.ts`); the e2e fails if a visible button has none.
+
 **History tree.** Every round is a snapshot (`Snap`: pick, cards, tags, kept parts,
 mode). Clicking an older snapshot restores it; breeding from there starts a new branch
 instead of overwriting, so nothing chosen is ever lost (`layoutTree` draws the first

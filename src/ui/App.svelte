@@ -12,6 +12,7 @@
   import { renderScene } from './scene'
   import { blit, hexToRgb } from './util'
   import { ASPECT_HINTS, COLUMN_HINTS, NUDGE_FOOT, NUDGE_HINTS } from './hints'
+  import { randomTheme, type Theme, THEMES } from './themes'
 
   type Mode = 'explore' | 'steps'
   /** One snapshot in the undo tree: a round of nine, and everything needed to return to it. */
@@ -314,6 +315,13 @@
     if (loaded) set('saved', snap)
   })
 
+  function applyTheme(t: Theme) {
+    fgHex = t.fg
+    bgHex = t.bg
+    paperHex = t.paper
+  }
+  const isTheme = (t: Theme) => fgHex.toLowerCase() === t.fg && bgHex.toLowerCase() === t.bg && paperHex.toLowerCase() === t.paper
+
   /** Draws a material's sample stroke into a start-screen canvas. */
   function materialPreview(node: HTMLCanvasElement, id: string) {
     const draw = () => {
@@ -340,9 +348,6 @@
 <header>
   <div class="brand"><span class="logo">◐</span> Dynamic Brush</div>
   <div class="colours">
-    <label title="Foreground colour">Colour 1 <input type="color" bind:value={fgHex} /></label>
-    <label title="Background colour">Colour 2 <input type="color" bind:value={bgHex} /></label>
-    <label title="Paper">Paper <input type="color" bind:value={paperHex} /></label>
     <label class="check" title="Plain: one stroke on plain paper, without the colour strips and the second stroke"><input type="checkbox" bind:checked={plain} /> Plain</label>
     <label class="check" title="With a mouse, slow strokes press harder"><input type="checkbox" bind:checked={simulate} /> Mouse pressure</label>
   </div>
@@ -351,6 +356,20 @@
     {#if started}<button onclick={() => (started = false)} title="Start a new brush from a material (your history and saved brushes stay)">New</button>{/if}
   </div>
 </header>
+
+<section class="colourbar" aria-label="Colours">
+  <label title="Brush colour: what the brush paints with (Photoshop's foreground colour)">Brush colour <input type="color" bind:value={fgHex} /></label>
+  <label title="Second colour: used when the colour mixes along the stroke, for the test strip and the second stroke (Photoshop's background colour)">Second colour <input type="color" bind:value={bgHex} /></label>
+  <label title="Paper: the colour you paint on">Paper <input type="color" bind:value={paperHex} /></label>
+  <span class="sep" aria-hidden="true"></span>
+  <span class="muted" title="Colour themes: one click sets the brush colour, second colour and paper">Themes:</span>
+  {#each THEMES as t (t.id)}
+    <button class="theme" class:on={isTheme(t)} onclick={() => applyTheme(t)} title={`${t.name}: ${t.hint}`}>
+      <span class="sw" style:background={t.paper}><i style:background={t.fg}></i><i style:background={t.bg}></i></span>{t.name}
+    </button>
+  {/each}
+  <button class="theme" onclick={() => applyTheme(randomTheme(Date.now() & 0xffff))} title="Surprise: a random colour pair that goes together">🎲 Surprise</button>
+</section>
 
 {#if showLibrary}
   <section class="library">
@@ -519,13 +538,20 @@
   />
 {/if}
 {#if exporting}
-  <ExportPanel brush={exporting} onclose={() => (exporting = null)} />
+  <ExportPanel brush={exporting} fg={fgHex} bg={bgHex} onclose={() => (exporting = null)} />
 {/if}
 
 <style>
   header { display: flex; align-items: center; gap: 16px; padding: 10px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   .brand { font-weight: 700; font-size: 16px; letter-spacing: 0.01em; display: flex; gap: 8px; align-items: center; }
   .logo { color: var(--accent); font-size: 20px; }
+  .colourbar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 8px 18px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .colourbar label { display: flex; gap: 6px; align-items: center; color: var(--muted); }
+  .colourbar .sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
+  .theme { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border-radius: 99px; font-size: 12px; }
+  .theme.on { border-color: var(--accent); color: var(--accent); }
+  .sw { display: inline-flex; gap: 2px; padding: 3px; border-radius: 99px; border: 1px solid var(--line); }
+  .sw i { width: 10px; height: 10px; border-radius: 50%; display: block; }
   .colours { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
   .colours label { display: flex; gap: 6px; align-items: center; }
   .right { margin-left: auto; display: flex; gap: 8px; }

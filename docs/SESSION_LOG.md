@@ -51,6 +51,9 @@ Newest at the top. Each entry: date, done, next, blockers, spec status.
 - **Then:** "too extreme too quickly": craziness ramps up over 8 rounds, left column always
   realistic. "Work on" chips: every card changes that part, the rest stays (decision 0013).
   59 unit tests, e2e covers Work on.
-- **Next:** the user tries per-card experiments, ♥, the columns and Work on; tune `PARTNER_TABLE` from that.
+- **Then:** every control got a mouse-over explanation (e2e checks it). A colour bar with
+  Brush colour / Second colour / Paper and 14 one-click themes plus a random one; the export
+  says which colours to set in Photoshop (decision 0014). 60 unit tests.
+- **Next:** the user tries per-card experiments, ♥, the columns, Work on and themes; tune `PARTNER_TABLE` from that.
   M2 side-by-side Photoshop check.
 - **Spec status:** 003 done. 002 in progress (export and calibration done, side-by-side check left). 001 in progress. Tickets 01, 02 and 04 done; 03 and 05-09 in progress.

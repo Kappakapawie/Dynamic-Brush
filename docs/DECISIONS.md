@@ -40,3 +40,6 @@ The user asked for the nine brushes to flow from realistic on the left to fantas
 
 ## 0013: Craziness ramps up; "Work on" forces change
 The user found round 2 already too extreme. The fantasy and middle columns now ramp up over eight rounds while the left column stays realistic. The user also asked for the opposite of Keep: "Work on" makes every card change the chosen parts and keeps the rest.
+
+## 0014: Colour themes; colour is set in Photoshop, not stored in the brush
+The user wanted an easy way to change the brush colour and to try colour themes. Photoshop brushes paint with the foreground colour and an .abr preset doesn't carry one, so themes set the preview's brush, second and paper colours, and the export panel tells the user which foreground/background to set in Photoshop.

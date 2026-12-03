@@ -48,6 +48,14 @@ try {
   // everything needs a mouse-over explanation
   const untitled = async () => page.locator('button:not([title]), label:not([title]):has(input)').evaluateAll((els) => els.filter((e) => e.offsetParent && !e.closest('[title]:not(button):not(label)')).map((e) => e.textContent.trim() || e.getAttribute('aria-label')))
   for (const t of await untitled()) fail(`no mouse-over explanation on "${t}"`)
+  // colour themes: one click recolours every card
+  const plainBefore = await pixels(1)
+  await page.locator('.theme', { hasText: 'Space' }).click()
+  await page.waitForTimeout(400)
+  if ((await pixels(1)) === plainBefore) fail('theme: cards did not change colour')
+  if (shots) await page.screenshot({ path: `${shots}/1b-theme.png` })
+  await page.locator('.theme', { hasText: 'Ink & paper' }).click()
+  await page.waitForTimeout(300)
   const foot = await page.locator('.foot').innerText()
   console.log('footer:', foot.split('·').pop().trim())
 

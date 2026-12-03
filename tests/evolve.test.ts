@@ -257,6 +257,16 @@ describe('faint brushes', () => {
     }
   })
 
+  it('keeps cards visible on dark paper (darkening blend modes are repaired)', () => {
+    const dark = [0.07, 0.08, 0.16] as [number, number, number]
+    const lookDark = (b: typeof faint) => renderScene(b, 5, { w: 60, h: 36, fg: [0.88, 0.33, 0.6], bg: [0.42, 0.36, 1], paper: dark, plain: true, step: 'tip', scribble: [], draft: true }).rgb
+    const multiply = { ...materialBrush('watercolour'), blendMode: 'multiply' }
+    for (const seed of [1, 2]) {
+      const { brushes } = exploreRound([multiply], [], seed, { look: lookDark, depth: 5 })
+      for (const b of brushes.slice(1)) expect(ink(lookDark(b))).toBeGreaterThanOrEqual(MIN_INK)
+    }
+  })
+
   it('repairs only parts that are not kept', () => {
     const { brushes } = exploreRound([faint], ['flow', 'motion'], 4, { look })
     const kept = [...genesOf('flow'), ...genesOf('motion'), ...genesOf('stroke')]
