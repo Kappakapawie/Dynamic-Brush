@@ -19,3 +19,6 @@ Procreate is probably the bigger brush market but is iPad-only and nobody on the
 
 ## 0006: Stack: TypeScript engine with a CPU rasteriser, Svelte 5 UI, Vite
 The brush engine is framework-free TypeScript and deterministic (same brush + seed + path gives the same pixels), so it is testable in Node with Vitest. Tips, grain and strokes are rasterised on the CPU into plain pixel buffers: exact per-pixel blend math (texture modes, dual brush), the same code feeds export, and card-sized strokes cost a few ms. WebGL2 (planned in the grill) only if G3 is missed. UI in Svelte 5; Vite for build; Playwright for browser checks. No other runtime dependencies without a logged decision.
+
+## 0007: Export as native .abr v6.2
+The user confirmed that our `.abr` v6.2 file (sampled tips, shape dynamics, scattering, transfer, wet edges, noise, build-up) imports and paints in Photoshop, so we write `.abr` directly and drop the Photoshop-script fallback. Texture, dual brush and colour dynamics keys are added in M2 from a Photoshop reference file.

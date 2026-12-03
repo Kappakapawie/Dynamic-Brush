@@ -9,7 +9,7 @@
   grain; and a first `.abr` file (tip + spacing) opens in Photoshop or the
   Photoshop-script fallback is chosen. Spec: `docs/specs/001-breed-and-test.md`.
 - Status: active. Progress (2026-12-03): everything above is built except a history
-  tree (only Back) and the Photoshop check of the `.abr`, which waits for the user.
+  tree (only Back). The `.abr` imports and paints in Photoshop (checked by the user).
 
 ## M2: Full Photoshop export
 - Goals: G2
