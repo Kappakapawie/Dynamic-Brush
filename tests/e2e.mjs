@@ -1,0 +1,85 @@
+// Browser check (Playwright): the app loads, breeds and draws without console errors.
+// Run: npm run test:e2e  (starts a Vite server itself). SHOTS=dir saves screenshots.
+import { spawn } from 'node:child_process'
+import { mkdirSync } from 'node:fs'
+import { createRequire } from 'node:module'
+
+const require = createRequire(import.meta.url)
+let chromium
+try { ({ chromium } = require('playwright')) } catch { ({ chromium } = require('/opt/node22/lib/node_modules/playwright')) }
+
+const PORT = 5200 + Math.floor(Math.random() * 700)
+const shots = process.env.SHOTS
+if (shots) mkdirSync(shots, { recursive: true })
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' })
+await new Promise((res, rej) => {
+  server.stdout.on('data', (d) => String(d).includes('Local') && res())
+  server.stderr.on('data', (d) => process.stderr.write(d))
+  setTimeout(() => rej(new Error('vite did not start')), 20000)
+})
+
+const fail = (m) => { console.error('FAIL:', m); process.exitCode = 1 }
+const browser = await chromium.launch()
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+  const errors = []
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  page.on('pageerror', (e) => errors.push(String(e)))
+  await page.goto(`http://localhost:${PORT}/`)
+
+  await page.getByTestId('material').filter({ hasText: 'Charcoal' }).click()
+  const cards = page.getByTestId('card')
+  await cards.first().waitFor()
+  if ((await cards.count()) !== 9) fail(`expected 9 cards, got ${await cards.count()}`)
+  await page.waitForTimeout(500)
+  if (shots) await page.screenshot({ path: `${shots}/1-start.png` })
+
+  const pixels = async (i) => cards.nth(i).locator('canvas').evaluate((c) => c.toDataURL().length)
+  const before = await pixels(4)
+  const t0 = Date.now()
+  await cards.nth(4).locator('canvas').click({ position: { x: 40, y: 40 } })
+  await page.waitForTimeout(300)
+  const after = await pixels(4)
+  if (before === after) fail('clicking a card did not breed a new generation')
+  console.log('breed round took (wall, incl. wait)', Date.now() - t0, 'ms')
+  const foot = await page.locator('.foot').innerText()
+  console.log('footer:', foot.split('·').pop().trim())
+
+  // drag on a card: draws, and the scribble replays on all cards
+  const box = await cards.nth(2).locator('canvas').boundingBox()
+  const other = await pixels(7)
+  await page.mouse.move(box.x + 30, box.y + 30)
+  await page.mouse.down()
+  for (let k = 1; k <= 20; k++) await page.mouse.move(box.x + 30 + k * 10, box.y + 30 + Math.sin(k / 3) * 30)
+  await page.mouse.up()
+  await page.waitForTimeout(400)
+  if ((await pixels(7)) === other) fail('scribble did not replay on other cards')
+  if (!(await page.getByText('Default stroke').isVisible())) fail('no Default stroke button after scribbling')
+  if (shots) await page.screenshot({ path: `${shots}/2-scribble.png` })
+
+  // next step, demo, big canvas, export panel
+  await page.getByText('Default stroke').click()
+  await page.getByText('Next step →').click()
+  await page.waitForTimeout(300)
+  await page.getByText('▶ Play all').click()
+  await page.waitForTimeout(700)
+  if (shots) await page.screenshot({ path: `${shots}/3-grain-demo.png` })
+  await page.waitForTimeout(2500)
+  await cards.nth(1).hover()
+  await cards.nth(1).getByLabel('Open big canvas').click()
+  await page.getByRole('dialog', { name: 'Big canvas' }).waitFor()
+  await page.waitForTimeout(2500)
+  if (shots) await page.screenshot({ path: `${shots}/4-big.png` })
+  await page.getByText('Export…').click()
+  const dl = page.waitForEvent('download')
+  await page.getByText('Download .abr brush').click()
+  const file = await dl
+  console.log('downloaded', file.suggestedFilename())
+  if (errors.length) fail('console errors:\n' + errors.join('\n'))
+  else console.log('no console errors')
+} finally {
+  await browser.close()
+  server.kill()
+}
+
+process.exit(process.exitCode ?? 0)
