@@ -79,3 +79,17 @@ describe('renderStroke', () => {
     expect(Array.from(paint(b).rgb)).toEqual(Array.from(paint(b).rgb))
   })
 })
+
+describe('strength-dependent modes (Height, Linear Height, Hard Mix)', () => {
+  it('paint solid at full strength, as Photoshop does', () => {
+    for (const m of ['height', 'linearHeight', 'hardMix'])
+      for (const t of [0, 0.3, 1]) expect(textureMode(m, 1, t, 0.85, 1)).toBeCloseTo(1, 5)
+  })
+  it('only reach the high points when the paint is weak', () => {
+    for (const m of ['height', 'linearHeight', 'hardMix']) {
+      expect(textureMode(m, 1, 0.1, 1, 0.4)).toBeLessThan(0.2)
+      expect(textureMode(m, 1, 0.95, 1, 0.4)).toBeGreaterThan(0.8)
+    }
+  })
+})
+

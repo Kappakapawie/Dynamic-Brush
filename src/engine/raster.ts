@@ -39,9 +39,13 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t
 
 /**
  * Photoshop texture/dual-brush modes, per pixel. v = tip value, t = texture (or second
- * tip) value, d = depth. Approximations to calibrate against Photoshop in M2.
+ * tip) value, d = depth, fill = how hard the paint is laid down (dab flow x opacity, or the
+ * stroke's coverage). Height, Linear Height and Hard Mix depend on fill: at full strength
+ * Photoshop paints them solid (checked against Photoshop's thumbnails, spec 002); weaker
+ * paint only reaches the texture's high points.
  */
-export function textureMode(mode: string, v: number, t: number, d: number): number {
+export function textureMode(mode: string, v: number, t: number, d: number, fill = v): number {
+  const gap = (1 - clamp01(fill)) * 1.6 // how far below the texture's top the paint stops
   switch (mode) {
     case 'multiply':
       return v * (1 - d * (1 - t))
@@ -60,15 +64,12 @@ export function textureMode(mode: string, v: number, t: number, d: number): numb
     case 'linearBurn':
       return clamp01(mix(v, v + t - 1, d))
     case 'hardMix':
-      return clamp01(mix(v, v + t >= 1 ? v : 0, d))
-    case 'height': {
-      // paint reaches the texture's high points first; more tip value fills lower points
-      const edge = 1 - t
-      const h = clamp01((v - edge + 0.08) / 0.16)
-      return clamp01(mix(v, h * v, d))
-    }
+      return clamp01(mix(v, v * clamp01((fill + t - 1) / 0.04 + 1), d))
+    case 'height':
+      // paint reaches the texture's high points first; stronger paint fills lower points
+      return clamp01(mix(v, v * clamp01((t - gap) / 0.1 + 1), d))
     case 'linearHeight':
-      return clamp01(mix(v, (v - (1 - t)) / 0.5, d))
+      return clamp01(mix(v, v * clamp01((t - gap) / 0.5 + 1), d))
     default:
       return v
   }
@@ -243,8 +244,8 @@ export class StrokeBuffer {
           let val = (a00 + (a10 - a00) * fu) * (1 - fv) + (a01 + (a11 - a01) * fu) * fv
           if (val <= 0.002) continue
           const i = py * W + px
-          if (dual) val = textureMode(dualMode, val, dual[i], 1)
-          if (eachTip) val = textureMode(gmode, val, this.grainAt(px, py), dab.depth)
+          if (dual) val = textureMode(dualMode, val, dual[i], 1, strength)
+          if (eachTip) val = textureMode(gmode, val, this.grainAt(px, py), dab.depth, strength)
           if (noise) {
             const h = (Math.sin(px * 12.9898 + py * 78.233) * 43758.5453) % 1
             val = clamp01(val + (Math.abs(h) - 0.5) * 2.4 * val * (1 - val))
