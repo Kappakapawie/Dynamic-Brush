@@ -40,9 +40,9 @@ user loves one card, there is no way to say "more of what makes THIS one special
    that look rich (layering, colour variety, visible overlap: a "liveliness" score on the
    tiny look render) while still looking different from the other cards. A toggle turns
    the preference off.
-5. **Cards show how a brush mixes.** The card background gets a small colourful
-   underpainting instead of the three plain strips, so layering and blending show on
-   every card.
+5. **Cards show how a brush mixes.** Keep today's test strips: the user's favourite
+   round (Keep Colour + Flow, round 35) glazes over them beautifully. The colourful
+   underpainting from the test sheet is an extra option, not a replacement.
 6. **♥ Heart: find what's special.** Hearting a card runs an ablation: each aspect
    (Shape, Texture, Motion, Colour, Flow) is set back, one at a time, to the parent's
    version and the tiny look is compared; the aspects whose loss changes the look most
@@ -87,3 +87,12 @@ user loves one card, there is no way to say "more of what makes THIS one special
 - Per-combination partners (two kept parts get their own rule) unless the sheet shows a need.
 
 ## Comments
+
+- 2026-12-03, user, on the test sheet: "these feel very different from what i expected
+  and artistic - so it gave me the 'aha' and excitement i'm looking for". Shared a round
+  they "really really like" (keep Colour + Flow): bold strokes that fill the card,
+  transparent red and black glazing over the strips, wet edges, one palette with very
+  different forms. Taken from it: keep the strips; Colour + Flow together is a strong
+  "style" keep (one palette and mixing, new forms), so the partner table also treats
+  that pair as a unit; liveliness must not favour thin or small strokes.
+
