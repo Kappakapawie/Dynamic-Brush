@@ -13,6 +13,16 @@
   tree (branching snapshots). The `.abr` imports and paints in Photoshop (checked by the
   user). Left: the user's feedback on focused rounds and the history tree.
 
+## M1.5: Brushes that work for you
+- Goals: G1, G3
+- Done when: every card in a round is its own experiment (its own keep rule, partner
+  pairings, a tag in plain words), the first rounds vary a lot, rounds prefer lively
+  brushes, cards show mixing over a colourful underpainting, and ♥ finds what is special
+  about a card and explores around it. Nine cards stay under 300 ms.
+  Spec: `docs/specs/003-brushes-that-work-for-you.md`.
+- Status: active. Progress (2026-12-03): spec written; test sheet (`tools/explore-sheet.ts`)
+  sent to the user for judging.
+
 ## M2: Full Photoshop export
 - Goals: G2
 - Done when: every M1 setting exports to `.abr` (or via the Photoshop script) and a
