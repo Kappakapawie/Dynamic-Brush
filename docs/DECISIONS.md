@@ -7,3 +7,15 @@ Work is tracked as local markdown, not GitHub issues, so specs, tickets and code
 
 ## 0002: Decision log replaces ADRs
 Decisions are short entries in this file instead of separate files in `docs/adr/`, to keep the record light and in one place.
+
+## 0003: Result-driven brush breeding, in steps
+Photoshop already exposes every brush parameter, so a nicer settings panel is not a product. Dynamic Brush breeds brushes from visual picks instead, one step (group of settings) at a time, so each round varies 8-15 meaningful settings rather than ~70 at once.
+
+## 0004: The brush is made only of exportable settings
+A brush (the genome) holds exactly the settings the target engines share (Photoshop first, the Procreate overlap later) plus per-app extras, so every bred brush can be rebuilt in the target app. Speed/time dynamics and wet mixing wait until a target that supports them (see BACKLOG).
+
+## 0005: Photoshop first, Procreate second
+Procreate is probably the bigger brush market but is iPad-only and nobody on the team can test it yet; the user can test Photoshop, and Procreate also imports `.abr`. Procreate export follows with automated file checks and volunteer testers.
+
+## 0006: Stack: TypeScript engine with a CPU rasteriser, Svelte 5 UI, Vite
+The brush engine is framework-free TypeScript and deterministic (same brush + seed + path gives the same pixels), so it is testable in Node with Vitest. Tips, grain and strokes are rasterised on the CPU into plain pixel buffers: exact per-pixel blend math (texture modes, dual brush), the same code feeds export, and card-sized strokes cost a few ms. WebGL2 (planned in the grill) only if G3 is missed. UI in Svelte 5; Vite for build; Playwright for browser checks. No other runtime dependencies without a logged decision.
