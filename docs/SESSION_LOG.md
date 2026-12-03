@@ -17,4 +17,8 @@ Newest at the top. Each entry: date, done, next, blockers, spec status.
   polish, texture mode calibration.
 - **Blockers:** None. Update: the user confirmed all 7 test brushes load and paint in Photoshop
   (ticket 01 done, decision 0007).
-- **Spec status:** 001 in progress. Tickets 01, 02 and 04 done; 03 and 05-09 in progress.
+- **Later the same day:** the user sent a Photoshop brush with Texture, Dual Brush and
+  Color Dynamics on; spec 002 (M2) written from it and built: the `.abr` now carries
+  grain (as a pattern), break-up, colour and tool options. Test file
+  `samples/dynamic-brush-modes.abr` sent to the user.
+- **Spec status:** 002 in progress (waiting for the user's Photoshop check). 001 in progress. Tickets 01, 02 and 04 done; 03 and 05-09 in progress.

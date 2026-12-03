@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
 
 # 002: Full Photoshop export
@@ -95,3 +95,16 @@ Procreate export (M3), wet mixing (M4), calibrating our preview modes to match P
 pixel for pixel (backlog, needs reference strokes).
 
 ## Comments
+
+- 2026-12-03: Built. The writer adds the dual tip as a second sample, the grain as an RGB
+  pattern (128 px, `textureScale` = grain scale x 150%), texture, dual, colour and
+  `toolOptions` keys, `Mnm ` in every `brVr`, and the `phry` block. A test checks that
+  our preset has exactly the reference's key layout. Sample ids are now 36 characters
+  (8-4-4-4-12) like Photoshop's (M1 wrote 32 and Photoshop still accepted them).
+  `npm run samples` writes `samples/dynamic-brush-modes.abr` (10 texture modes, 8 dual
+  modes, size fade, size tilt, angle direction, angle initial direction, colour jitter)
+  and `samples/modes-preview.png` (our preview of the same brushes). Waiting for the user
+  to import it. Open: which mode enums Photoshop accepts beyond Hght/Ovrl; whether white
+  in the pattern means "takes paint" as in our preview; the angle control index (6 = initial
+  direction?). Our preview shows little texture for overlay, dodge, burn, hard mix and
+  linear height on black paint; calibration stays in the backlog.
