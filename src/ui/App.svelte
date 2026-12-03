@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { type Brush, genesOf, MATERIALS, materialBrush, type StepId, STEPS } from '../engine/brush'
+  import { type Brush, describe, genesOf, MATERIALS, materialBrush, type StepId, STEPS } from '../engine/brush'
   import { ASPECTS, breed, firstGeneration, nudgesFor, stepsToVary } from '../engine/evolve'
   import type { Path } from '../engine/path'
   import { hashSeed } from '../engine/random'
@@ -9,7 +9,7 @@
   import ExportPanel from './ExportPanel.svelte'
   import { get, set } from './store'
   import { renderScene } from './scene'
-  import { hexToRgb } from './util'
+  import { blit, hexToRgb } from './util'
 
   type Mode = 'explore' | 'steps'
   type Round = { mode: Mode; stepIdx: number; rounds: number; candidates: Brush[]; gen: number }
@@ -207,6 +207,17 @@
     if (loaded) set('saved', snap)
   })
 
+  /** Draws a material's sample stroke into a start-screen canvas. */
+  function materialPreview(node: HTMLCanvasElement, id: string) {
+    const draw = () => {
+      const dpr = Math.min(2, window.devicePixelRatio || 1)
+      const w = Math.round(node.clientWidth * dpr), h = Math.round(node.clientHeight * dpr)
+      if (w > 0 && h > 0) blit(node, renderScene(materialBrush(id), 3, { w, h, fg, bg, paper: hexToRgb(paperHex), plain: false, step: 'tip', scribble: [] }))
+    }
+    requestAnimationFrame(draw)
+    return { update: draw }
+  }
+
   function keys(e: KeyboardEvent) {
     if (!started || bigBrush || exporting || (e.target as HTMLElement).tagName === 'INPUT') return
     if (e.key >= '1' && e.key <= '9') pick(Number(e.key) - 1)
@@ -255,7 +266,11 @@
     <p class="lead">Pick a starting material. You get nine different brushes; click the one you like, and the next nine grow from it.</p>
     <div class="materials">
       {#each MATERIALS as m (m.id)}
-        <button class="material" onclick={() => start(m.id)} data-testid="material">{m.name}</button>
+        <button class="material" onclick={() => start(m.id)} data-testid="material">
+          <canvas use:materialPreview={m.id} aria-hidden="true"></canvas>
+          <strong>{m.name}</strong>
+          <span class="muted">{describe(materialBrush(m.id))}</span>
+        </button>
       {/each}
     </div>
   </main>
@@ -379,11 +394,14 @@
   .right { margin-left: auto; display: flex; gap: 8px; }
   .library { padding: 10px 18px; border-bottom: 1px solid var(--line); display: grid; gap: 6px; }
   .saved { display: flex; gap: 10px; align-items: center; font-size: 14px; }
-  .start { max-width: 760px; margin: 8vh auto; padding: 0 18px; text-align: center; }
+  .start { max-width: 1100px; margin: 8vh auto; padding: 0 18px; text-align: center; }
   h1 { font-size: 34px; margin: 0 0 8px; }
   .lead { color: var(--muted); margin: 0 0 28px; }
-  .materials { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-  .material { font-size: 16px; padding: 14px 22px; border-radius: 12px; }
+  .materials { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; text-align: left; }
+  .material { display: flex; flex-direction: column; gap: 4px; padding: 0 0 10px; border-radius: 12px; overflow: hidden; font-size: 16px; }
+  .material canvas { width: 100%; aspect-ratio: 1 / 0.5; display: block; margin-bottom: 4px; }
+  .material strong, .material span { padding: 0 12px; }
+  .material span { font-size: 12px; }
   .modes { display: flex; gap: 4px; padding: 10px 18px 0; }
   .mode { border-radius: 99px; padding: 6px 14px; background: transparent; border: 1px solid var(--line); color: var(--muted); }
   .mode.active { background: var(--panel-2, #2a2833); color: var(--text); border-color: var(--accent); }

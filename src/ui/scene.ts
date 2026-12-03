@@ -26,7 +26,7 @@ const mixRGB = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[
 
 /** Preview scale so every brush paints at a comparable width on a card. */
 export function previewScale(b: Brush, h: number): number {
-  return (h * 0.17) / Math.max(1, n(b, 'size'))
+  return (h * 0.22) / Math.max(1, n(b, 'size'))
 }
 
 function scaled(p: Path, w: number, h: number): Path {

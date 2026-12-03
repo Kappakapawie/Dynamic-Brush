@@ -27,6 +27,9 @@ try {
   page.on('pageerror', (e) => errors.push(String(e)))
   await page.goto(`http://localhost:${PORT}/`)
 
+  await page.getByTestId('material').first().waitFor()
+  await page.waitForTimeout(800)
+  if (shots) await page.screenshot({ path: `${shots}/0-materials.png`, fullPage: true })
   await page.getByTestId('material').filter({ hasText: 'Charcoal' }).click()
   const cards = page.getByTestId('card')
   await cards.first().waitFor()

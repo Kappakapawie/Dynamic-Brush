@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Brush } from '../engine/brush'
+  import { type Brush, describe } from '../engine/brush'
   import { type Path, type PathPoint, simulatePressure } from '../engine/path'
   import { copyCanvas, StrokeBuffer, type Canvas } from '../engine/raster'
   import { planDual, planStroke } from '../engine/stroke'
@@ -181,6 +181,7 @@
     title="Click to breed from this brush · drag to draw with it"
   ></canvas>
   {#if current}<span class="badge">Your brush</span>{/if}
+  <span class="label">{describe(brush)}</span>
   <div class="tools">
     <button class="icon" title="Play the demo" aria-label="Play demo" onclick={play}>▶</button>
     <button class="icon" class:on={selected} title="Add to cross (pick 2-3, then Cross)" aria-label="Select for crossing" onclick={ontoggle}>＋</button>
@@ -204,6 +205,11 @@
   .badge {
     position: absolute; left: 8px; top: 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
     padding: 2px 8px; border-radius: 99px; background: var(--accent); color: var(--on-accent); pointer-events: none;
+  }
+  .label {
+    position: absolute; left: 8px; bottom: 6px; max-width: calc(100% - 16px); font-size: 11px; line-height: 1.3;
+    padding: 2px 8px; border-radius: 99px; background: rgba(20, 19, 24, 0.62); color: #f3f0ea; pointer-events: none;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .tools { position: absolute; right: 6px; top: 6px; display: flex; gap: 4px; opacity: 0.0; transition: opacity 0.15s; }
   .card:hover .tools, .card.selected .tools, .card:focus-within .tools { opacity: 1; }

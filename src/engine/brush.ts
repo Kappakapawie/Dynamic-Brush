@@ -17,7 +17,33 @@ export const STEPS: { id: StepId; name: string; blurb: string }[] = [
 ]
 
 export const TIP_FORMS = ['round', 'ellipse', 'torn', 'bristly', 'grainy', 'splotch'] as const
-export const GRAIN_TYPES = ['paper', 'canvas', 'sponge', 'concrete', 'fibre'] as const
+export const GRAIN_TYPES = [
+  'paper', 'watercolour', 'canvas', 'burlap', 'cardboard', 'bark', 'wood', 'stone', 'concrete',
+  'sand', 'cracked', 'crosshatch', 'hatching', 'stipple', 'sponge', 'fibre',
+] as const
+
+/** Plain names for the card labels. */
+export const GRAIN_NAMES: Record<string, string> = {
+  paper: 'paper', watercolour: 'watercolour paper', canvas: 'canvas', burlap: 'burlap', cardboard: 'cardboard',
+  bark: 'tree bark', wood: 'wood grain', stone: 'stone', concrete: 'concrete', sand: 'sand', cracked: 'cracked earth',
+  crosshatch: 'crosshatch', hatching: 'hatching', stipple: 'stipple', sponge: 'sponge', fibre: 'fibre',
+}
+const TIP_NAMES: Record<string, string> = { round: 'Round', ellipse: 'Oval', torn: 'Torn', bristly: 'Bristle', grainy: 'Grainy', splotch: 'Blotchy' }
+
+/** A short plain-language description of a brush, for the card label. */
+export function describe(b: Brush): string {
+  const parts = [`${TIP_NAMES[b.tipForm as string] ?? 'Custom'} tip`]
+  if (b.grainOn) parts.push(`${GRAIN_NAMES[b.grainType as string] ?? 'textured'} texture`)
+  const traits: string[] = []
+  if (b.dualOn) traits.push('broken edges')
+  if ((b.scatter as number) > 0.5 || (b.count as number) > 2) traits.push('scattered')
+  if ((b.spacing as number) > 0.6) traits.push('dotted')
+  if (b.wetEdges) traits.push('wet edges')
+  if (b.colorOn && ((b.hueJitter as number) > 0.02 || (b.fgbgJitter as number) > 0.2 || (b.briJitter as number) > 0.1)) traits.push('colour shifts')
+  if ([b.sizeControl, b.opacityControl, b.flowControl].includes('fade')) traits.push('fades out')
+  if (b.angleControl === 'direction' && (b.roundness as number) < 0.7) traits.push('calligraphic')
+  return [...parts, ...traits.slice(0, 2)].join(' · ')
+}
 export const TEXTURE_MODES = [
   'multiply', 'subtract', 'darken', 'overlay', 'colorDodge',
   'colorBurn', 'linearBurn', 'hardMix', 'height', 'linearHeight',
@@ -203,6 +229,34 @@ export const MATERIALS: { id: string; name: string; genes: Partial<Brush> }[] = 
     genes: {
       tipForm: 'grainy', tipHardness: 0.2, tipPorosity: 0.8, tipDetail: 6, spacing: 0.25, scatter: 1.2, bothAxes: true, count: 3,
       sizeJitter: 0.5, flow: 0.4, buildUp: true, sizeControl: 'off', flowControl: 'pressure',
+    },
+  },
+  {
+    id: 'bark', name: 'Bark rub',
+    genes: {
+      tipForm: 'torn', tipHardness: 0.7, tipRoughness: 0.5, spacing: 0.08, size: 40,
+      grainOn: true, grainType: 'bark', grainMode: 'subtract', grainDepth: 0.85, grainScale: 1.4, opacityControl: 'pressure', flow: 0.8,
+    },
+  },
+  {
+    id: 'stone', name: 'Stone',
+    genes: {
+      tipForm: 'splotch', tipHardness: 0.7, tipRoughness: 0.4, spacing: 0.1, size: 40,
+      grainOn: true, grainType: 'stone', grainMode: 'multiply', grainDepth: 0.75, grainScale: 1.2, colorOn: true, briJitter: 0.12,
+    },
+  },
+  {
+    id: 'crosshatch', name: 'Crosshatch',
+    genes: {
+      tipForm: 'round', tipHardness: 0.6, spacing: 0.08, size: 40,
+      grainOn: true, grainType: 'crosshatch', grainMode: 'height', grainDepth: 0.9, grainScale: 0.8, opacityControl: 'pressure', flow: 0.85,
+    },
+  },
+  {
+    id: 'watercolour', name: 'Watercolour',
+    genes: {
+      tipForm: 'splotch', tipHardness: 0.25, tipRoughness: 0.4, spacing: 0.06, flow: 0.35, wetEdges: true, size: 40,
+      grainOn: true, grainType: 'watercolour', grainMode: 'multiply', grainDepth: 0.5, colorOn: true, fgbgJitter: 0.3, colorPerTip: false,
     },
   },
   {

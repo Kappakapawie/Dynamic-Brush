@@ -65,11 +65,11 @@ const PARTNERS: Record<string, { gene: string; fix: (c: Brush, r: Rng) => void }
 }
 
 /**
- * Every round fans out from the pick: two close variations (fine-tuning), three clear
- * ones and three wild ones (whole new looks for the step). It never narrows with rounds,
+ * Every round fans out from the pick: one close variation, three clear ones and four
+ * wild ones (whole new looks). It never narrows with rounds,
  * so there is always plenty to choose from; picking a close card is how you fine-tune.
  */
-export const SPREAD = [0.2, 0.2, 0.55, 0.55, 0.55, 1, 1, 1]
+export const SPREAD = [0.2, 0.55, 0.55, 0.55, 1, 1, 1, 1]
 export const FINE = [0.05, 0.06, 0.08, 0.1, 0.12, 0.14, 0.17, 0.2]
 const WILD = 1
 
@@ -79,7 +79,7 @@ function reroll(g: Gene, r: Rng): Brush[string] {
     case 'num': return clampGene(g, g.min! + r.next() * (g.max! - g.min!))
     case 'int':
     case 'seed': return clampGene(g, g.min! + r.int(g.max! - g.min! + 1))
-    case 'bool': return r.next() < 0.5
+    case 'bool': return r.next() < (g.id === 'grainOn' ? 0.75 : 0.5) // texture is what makes most brushes interesting
     case 'enum': return r.pick(g.options!)
   }
 }
@@ -125,6 +125,13 @@ function pixelDistance(a: ArrayLike<number>, b: ArrayLike<number>): number {
   return d / a.length
 }
 
+/**
+ * The settings that give a brush its character (and its card label). Wild cards always
+ * get a new tip form and texture, clear ones often one of them, so a round offers
+ * different kinds of brush, not nine versions of one.
+ */
+const CHARACTER = ['tipForm', 'grainType', 'dualForm']
+
 function child(parents: Brush[], genes: Gene[], strength: number, nudge: (typeof NUDGES)[number] | undefined, steps: readonly StepId[], locks: ReadonlySet<string>, r: Rng): Brush {
   const c: Brush = { ...parents[0] }
   // crossover
@@ -142,6 +149,15 @@ function child(parents: Brush[], genes: Gene[], strength: number, nudge: (typeof
   // about 3 genes change in a close variation, 9 in a clear one, 20 in a wild one (all, in a small step)
   const pGene = Math.min(1, (2 + 18 * Math.min(1, strength) ** 1.5) / Math.max(1, genes.length))
   for (const g of genes) if (r.next() < pGene) c[g.id] = mutateGene(g, c[g.id], strength * (nudge ? 0.5 : 1), r)
+  if (!nudge && strength >= 0.5) {
+    const own = genes.filter((g) => CHARACTER.includes(g.id))
+    const pick = strength >= WILD ? own : own.length && r.next() < 0.6 ? [r.pick(own)] : []
+    for (const g of pick) {
+      const was = c[g.id]
+      for (let k = 0; k < 4 && c[g.id] === was; k++) c[g.id] = r.pick(g.options!)
+    }
+    if (strength >= WILD && genes.some((g) => g.id === 'grainOn') && r.next() < 0.75) c.grainOn = true
+  }
   // a partner may move when only Motion is bred (advanced), or when its own step is varied too (never a kept part)
   if (steps.includes('motion'))
     for (const [id, p] of Object.entries(PARTNERS)) {
@@ -167,8 +183,8 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
   const nudge = opts.nudge ? NUDGES.find((x) => x.id === opts.nudge) : undefined
   const out: Brush[] = [{ ...parents[0] }]
   const looks = opts.look ? [opts.look(out[0])] : null
-  // a card that barely paints is a wasted choice: needs at least half the parent's paint
-  const minInk = looks ? inkOf(looks[0]) * 0.5 : 0
+  // a card that barely paints is a wasted choice: needs at least 60% of the parent's paint
+  const minInk = looks ? inkOf(looks[0]) * 0.6 : 0
   for (let k = 1; k < count; k++) {
     const strength = opts.explore ? WILD : (opts.fine ? FINE : SPREAD)[(k - 1) % SPREAD.length]
     let best: Brush | null = null
