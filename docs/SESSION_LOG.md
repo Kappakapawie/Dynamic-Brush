@@ -43,6 +43,9 @@ Newest at the top. Each entry: date, done, next, blockers, spec status.
   aha". The user hit a destroyed brush after many Crosshatch rounds (compound fades, low
   flow, harsh texture modes): fixed paint floor and repair. Then spec 003 built
   (decision 0011). 53 unit tests, e2e passes.
+- **Then:** the user mistook an active scribble for broken brushes. A new or continued
+  brush now always starts on the default stroke, and the reset button is highlighted
+  ("✎ Your scribble · ✕ Default stroke").
 - **Next:** the user tries per-card experiments and ♥; tune `PARTNER_TABLE` from that.
   M2 side-by-side Photoshop check.
 - **Spec status:** 003 done. 002 in progress (export and calibration done, side-by-side check left). 001 in progress. Tickets 01, 02 and 04 done; 03 and 05-09 in progress.

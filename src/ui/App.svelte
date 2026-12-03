@@ -130,6 +130,7 @@
     fine = false
     heart = []
     hearted = false
+    scribble = [] // a new brush always starts on the default stroke
     const round = exploreRound([materialBrush(materialId)], [], Date.now() & 0xffff, { look: lookFor('tip'), depth: 0, lively })
     setGeneration(round.brushes, round.tags)
     started = true
@@ -258,6 +259,7 @@
     rounds = 0
     heart = []
     hearted = false
+    scribble = []
     const round = exploreRound([s.brush], kept, hashSeed(gen, 91), { look: lookFor('tip'), depth: 0, lively })
     setGeneration(round.brushes, round.tags)
   }
@@ -394,7 +396,7 @@
         {#if mode === 'explore'}<button class:on={lively} onclick={() => (lively = !lively)} title="Prefer brushes with layering and colour life, not just different ones">{lively ? '✓ Lively' : 'Lively'}</button>{/if}
         {#if selected.length >= 2}<button class="primary" onclick={cross}>Cross {selected.length}</button>{/if}
         <button onclick={playAll}>▶ Play all</button>
-        {#if scribble.length}<button onclick={() => (scribble = [])}>Default stroke</button>{/if}
+        {#if scribble.length}<button class="scribbling" onclick={() => (scribble = [])} title="The cards are showing your own drawing. Click to go back to the standard test stroke">✎ Your scribble · ✕ Default stroke</button>{/if}
         {#if naming === null}
           <button onclick={() => (naming = `Brush ${saved.length + 1}`)}>Save</button>
         {:else}
@@ -515,6 +517,7 @@
   .heartline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 6px; font-size: 13px; }
   .heartline .heart { color: #ff6b81; font-size: 16px; }
   .chip.kept { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  button.scribbling { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   button.on { border-color: var(--accent); color: var(--accent); }
   .steps { display: flex; gap: 4px; padding: 10px 18px 0; overflow-x: auto; }
   .step { display: flex; align-items: center; gap: 6px; border-radius: 99px; padding: 6px 12px; background: transparent; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }

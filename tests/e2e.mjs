@@ -59,6 +59,16 @@ try {
   if ((await pixels(7)) === other) fail('scribble did not replay on other cards')
   if (!(await page.getByText('Default stroke').isVisible())) fail('no Default stroke button after scribbling')
   if (shots) await page.screenshot({ path: `${shots}/2-scribble.png` })
+  // a new brush always starts on the default stroke
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  await page.getByTestId('material').filter({ hasText: 'Charcoal' }).click()
+  await page.waitForTimeout(300)
+  if (await page.getByText('Default stroke').isVisible()) fail('a new brush kept the old scribble')
+  await page.mouse.move(box.x + 30, box.y + 30)
+  await page.mouse.down()
+  for (let k = 1; k <= 20; k++) await page.mouse.move(box.x + 30 + k * 10, box.y + 30 + Math.sin(k / 3) * 30)
+  await page.mouse.up()
+  await page.waitForTimeout(400)
 
   // keep a part, fine-tune, then the advanced step-by-step mode, demo, big canvas, export panel
   await page.getByText('Default stroke').click()
