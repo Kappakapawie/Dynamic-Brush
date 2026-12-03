@@ -2,6 +2,8 @@
 
 Format: `- [source, YYYY-MM-DD] item`, newest at the top.
 
+- [build, 2026-12-03] G3 is just met on a laptop (95-156 ms for nine cards in Node). If it slips (bigger cards, high-DPI, iPad), render cards in a pool of Web Workers.
+- [build, 2026-12-03] Calibrate texture modes, dual brush modes and wet edges against Photoshop (M2), with the user exporting reference strokes.
 - [grill, 2026-12-03] Buy a used iPad + Pencil for Procreate testing, only if volunteer testers are enthusiastic.
 - [grill, 2026-12-03] Clip Studio Paint (`.sut`) and Krita (`.kpp`) export.
 - [grill, 2026-12-03] Speed- and time-based dynamics (Procreate Dynamics, Krita sensors); not exportable to Photoshop.

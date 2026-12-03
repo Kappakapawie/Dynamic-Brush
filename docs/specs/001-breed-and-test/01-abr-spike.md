@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
 
 # 01: .abr file spike
@@ -7,8 +7,11 @@ Milestone: M1. Goals: G2.
 
 Write a minimal Photoshop brush file from a tip bitmap + diameter + spacing in three routes (ABR v6 with descriptor, ABR v2 tip-only, Photoshop script fallback) so the user can try them in Photoshop.
 
-- [ ] writer + reader round-trip test
-- [ ] sample files for the user in `samples/`
+- [x] writer + reader round-trip test
+- [x] sample files for the user in `samples/`
 - [ ] user result recorded under Comments; working route chosen
 
 ## Comments
+
+- 2026-12-03: Writer mirrors a real Photoshop v6.2 file (Krita test data `brushes_by_mar_ka_d338ela.abr`): same sample header, 56-channel VMAL with only the last channel written, empty `patt`, `desc` with brushPreset key order copied. Our reader parses the real file (36 presets) and the independent Python dumper parses ours. Routes changed: v6.2 first; the fallback is the PNG tip + Define Brush Preset (also offered in the app) instead of a v2 file or a script. Waiting for the user to open `samples/dynamic-brush-test.abr` in Photoshop.
+- Unknown until a Photoshop export is studied: texture, colour dynamics and dual brush keys (written as off); control index mapping (`bVTy`) for initial direction/direction; meaning of preset-level `Spcn` next to `useScatter`.
