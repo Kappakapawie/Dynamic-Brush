@@ -115,6 +115,17 @@ export type RenderContext = {
 
 const DRAFT_RES = 32
 
+/**
+ * Smallest power-of-two resolution (32..full) that still gives about one texel per
+ * screen pixel. Small previews don't need 128 px tips and grain, and building them
+ * is most of the cost of a new brush.
+ */
+export function resFor(pixels: number, full: number): number {
+  let r = 32
+  while (r < full && r < pixels) r *= 2
+  return Math.min(r, full)
+}
+
 function blend(mode: string, base: number, c: number): number {
   switch (mode) {
     case 'multiply':
@@ -176,8 +187,10 @@ export class StrokeBuffer {
     this.A = new Float32Array(W * H)
     this.C = new Float32Array(W * H * 3)
     // drafts (tiny previews used to compare brushes) use small tips and grain: much faster to build
-    this.tip = makeTip(tipRecipe(b), ctx.draft ? DRAFT_RES : TIP_RES)
-    this.grain = on(b, 'grainOn') ? makeGrain(grainRecipe(b), ctx.draft ? DRAFT_RES : GRAIN_RES) : null
+    const tipPx = n(b, 'size') * ctx.scale
+    const grainPx = n(b, 'grainScale') * ctx.scale * 1.5 * GRAIN_RES
+    this.tip = makeTip(tipRecipe(b), ctx.draft ? DRAFT_RES : resFor(tipPx, TIP_RES))
+    this.grain = on(b, 'grainOn') ? makeGrain(grainRecipe(b), ctx.draft ? DRAFT_RES : resFor(grainPx, GRAIN_RES)) : null
     this.adj = grainAdjust(b)
     if (on(b, 'dualOn')) this.dualBuf = new Float32Array(W * H)
   }
@@ -186,14 +199,16 @@ export class StrokeBuffer {
   get stamped() { return this.count }
 
   private grainAt(px: number, py: number) {
-    const gs = (n(this.b, 'grainScale') * this.ctx.scale * 1.5 * this.grain!.w) / GRAIN_RES
+    // pixels per texel; a lower-resolution grain has bigger texels, so the tile keeps its size
+    const gs = (n(this.b, 'grainScale') * this.ctx.scale * 1.5 * GRAIN_RES) / this.grain!.w
     return this.adj(sampleWrap(this.grain!, px / gs, py / gs))
   }
 
   /** Stamp second-tip dabs (Dual Brush); call with the full planned list, it continues where it left off. */
   addDual(dual: Dab[]) {
     if (!this.dualBuf) return
-    const dtip = makeTip(dualRecipe(this.b), this.ctx.draft ? DRAFT_RES : TIP_RES)
+    const dualPx = n(this.b, 'size') * this.ctx.scale * n(this.b, 'dualSize')
+    const dtip = makeTip(dualRecipe(this.b), this.ctx.draft ? DRAFT_RES : resFor(dualPx, TIP_RES))
     for (let k = this.dualDone; k < dual.length; k++) stampMax(this.dualBuf, this.W, this.H, dtip, dual[k])
     this.dualDone = Math.max(this.dualDone, dual.length)
   }

@@ -1,9 +1,26 @@
-import { hashSeed } from './random'
-
-/** Hash of an integer lattice point to [0, 1). */
-function lattice(seed: number, x: number, y: number): number {
-  return hashSeed(seed, x, y) / 4294967296
+/** murmur3 finaliser (same as random.ts). */
+function fmix(h: number): number {
+  h ^= h >>> 16
+  h = Math.imul(h, 0x85ebca6b)
+  h ^= h >>> 13
+  h = Math.imul(h, 0xc2b2ae35)
+  h ^= h >>> 16
+  return h
 }
+
+/**
+ * Hash of an integer lattice point to [0, 1). Same result as
+ * `hashSeed(seed, x, y) / 2^32`, unrolled because it runs millions of times per round.
+ */
+function lattice(seed: number, x: number, y: number): number {
+  let h = 0x9e3779b9
+  h = fmix(Math.imul(h ^ (Math.floor(seed) | 0), 0x85ebca6b) + 0x27d4eb2f)
+  h = fmix(Math.imul(h ^ (Math.floor(x) | 0), 0x85ebca6b) + 0x27d4eb2f)
+  h = fmix(Math.imul(h ^ (Math.floor(y) | 0), 0x85ebca6b) + 0x27d4eb2f)
+  return (h >>> 0) / 4294967296
+}
+
+const wrapP = (v: number, period: number) => (period > 0 ? ((v % period) + period) % period : v)
 
 const smooth = (t: number) => t * t * (3 - 2 * t)
 
@@ -16,11 +33,12 @@ export function valueNoise(seed: number, x: number, y: number, period = 0): numb
   const y0 = Math.floor(y)
   const fx = smooth(x - x0)
   const fy = smooth(y - y0)
-  const wrap = (v: number) => (period > 0 ? ((v % period) + period) % period : v)
-  const a = lattice(seed, wrap(x0), wrap(y0))
-  const b = lattice(seed, wrap(x0 + 1), wrap(y0))
-  const c = lattice(seed, wrap(x0), wrap(y0 + 1))
-  const d = lattice(seed, wrap(x0 + 1), wrap(y0 + 1))
+  const xa = wrapP(x0, period), xb = wrapP(x0 + 1, period)
+  const ya = wrapP(y0, period), yb = wrapP(y0 + 1, period)
+  const a = lattice(seed, xa, ya)
+  const b = lattice(seed, xb, ya)
+  const c = lattice(seed, xa, yb)
+  const d = lattice(seed, xb, yb)
   return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
 }
 
@@ -45,14 +63,14 @@ export function fbm(seed: number, x: number, y: number, octaves = 4, period = 0)
  */
 export function worley(seed: number, x: number, y: number, period = 0): { f1: number; f2: number } {
   const xi = Math.floor(x), yi = Math.floor(y)
-  const wrap = (v: number) => (period > 0 ? ((v % period) + period) % period : v)
   let f1 = 9, f2 = 9
   for (let dy = -1; dy <= 1; dy++)
     for (let dx = -1; dx <= 1; dx++) {
       const cx = xi + dx, cy = yi + dy
-      const px = cx + lattice(seed, wrap(cx), wrap(cy))
-      const py = cy + lattice(seed + 7, wrap(cx), wrap(cy))
-      const d = Math.hypot(px - x, py - y)
+      const wx = wrapP(cx, period), wy = wrapP(cy, period)
+      const ex = cx + lattice(seed, wx, wy) - x
+      const ey = cy + lattice(seed + 7, wx, wy) - y
+      const d = Math.sqrt(ex * ex + ey * ey)
       if (d < f1) { f2 = f1; f1 = d } else if (d < f2) f2 = d
     }
   return { f1, f2 }
