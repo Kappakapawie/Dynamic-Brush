@@ -13,18 +13,17 @@ export function grainRecipe(b: Brush): GrainRecipe {
 const cache = new Map<string, Mask>()
 
 /** Seamless grain texture, 1 = high point (takes paint). Cached by recipe. */
-export function makeGrain(r: GrainRecipe): Mask {
-  const key = `${r.type}:${r.seed}`
+export function makeGrain(r: GrainRecipe, res = GRAIN_RES): Mask {
+  const key = `${r.type}:${r.seed}:${res}`
   const hit = cache.get(key)
   if (hit) return hit
-  const m = buildGrain(r)
+  const m = buildGrain(r, res)
   if (cache.size > 100) cache.clear()
   cache.set(key, m)
   return m
 }
 
-function buildGrain(r: GrainRecipe): Mask {
-  const N = GRAIN_RES
+function buildGrain(r: GrainRecipe, N: number): Mask {
   const m = makeMask(N, N)
   const seed = r.seed * 104729 + 3
   for (let iy = 0; iy < N; iy++) {

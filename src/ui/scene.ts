@@ -16,6 +16,8 @@ export type SceneOptions = {
   scribble: Path[]
   /** Pixels per brush pixel. Default: fit the card (previewScale). The big canvas paints at real size. */
   scale?: number
+  /** Low-resolution tips and grain, for quick comparisons. */
+  draft?: boolean
 }
 
 export type PlannedStroke = { dabs: Dab[]; dual: Dab[]; fg: RGB; bg: RGB }
@@ -42,9 +44,10 @@ export function stockStrokes(step: StepId, w: number, h: number, plain: boolean)
       const zig = u > 0.55 ? Math.sin((u - 0.55) * Math.PI * 9) * 0.16 : 0
       const y = h * (0.5 + zig - 0.18 * Math.sin(u * Math.PI * 1.2))
       const p = 0.1 + 0.9 * Math.sin(u * Math.PI * 2.2) ** 2
-      pts.push(point(x, y, p, u))
+      // the pen tilts over and back, so tilt controls show too
+      pts.push({ ...point(x, y, p, u), tx: Math.sin(u * Math.PI) * 0.9 })
     }
-    return [{ path: { points: pts, hasTilt: false }, role: 'fg' }]
+    return [{ path: { points: pts, hasTilt: true }, role: 'fg' }]
   }
   const main = { path: defaultPath(w, h), role: 'fg' as const }
   if (plain) return [main]
@@ -97,7 +100,7 @@ export function renderScene(b: Brush, seed: number, o: SceneOptions): Canvas {
   const c = sceneBase(o)
   const scale = o.scale ?? previewScale(b, o.h)
   for (const st of planScene(b, seed, o)) {
-    const sb = new StrokeBuffer(c.w, c.h, b, { fg: st.fg, bg: st.bg, scale })
+    const sb = new StrokeBuffer(c.w, c.h, b, { fg: st.fg, bg: st.bg, scale, draft: o.draft })
     sb.addDual(st.dual)
     sb.add(st.dabs)
     sb.compositeOnto(c)

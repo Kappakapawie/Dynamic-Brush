@@ -42,19 +42,18 @@ const smoothstep = (e0: number, e1: number, x: number) => {
 
 const cache = new Map<string, Mask>()
 
-/** Procedural texture tip, TIP_RES square, 1 = paint. Cached by recipe. */
-export function makeTip(r: TipRecipe): Mask {
-  const key = JSON.stringify(r)
+/** Procedural texture tip, `res` square (TIP_RES; less for quick drafts), 1 = paint. Cached by recipe. */
+export function makeTip(r: TipRecipe, res = TIP_RES): Mask {
+  const key = JSON.stringify(r) + res
   const hit = cache.get(key)
   if (hit) return hit
-  const m = buildTip(r)
+  const m = buildTip(r, res)
   if (cache.size > 400) cache.clear()
   cache.set(key, m)
   return m
 }
 
-function buildTip(r: TipRecipe): Mask {
-  const N = TIP_RES
+function buildTip(r: TipRecipe, N: number): Mask {
   const m = makeMask(N, N)
   const seed = r.seed * 7919 + 17
   const soft = (1 - r.hardness) * 0.7 + 0.03

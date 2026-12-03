@@ -1,5 +1,5 @@
 import { type Brush, n, on, s } from './brush'
-import { grainAdjust, grainRecipe, makeGrain } from './grain'
+import { GRAIN_RES, grainAdjust, grainRecipe, makeGrain } from './grain'
 import { sample, sampleWrap, type Mask } from './mask'
 import type { Dab } from './stroke'
 import { dualRecipe, makeTip, tipRecipe, TIP_RES } from './tip'
@@ -109,7 +109,11 @@ export type RenderContext = {
   scale: number
   /** Dual-brush dabs, when the brush uses Break-up. */
   dual?: Dab[]
+  /** Quick low-resolution rendering, only for comparing brushes (never shown). */
+  draft?: boolean
 }
+
+const DRAFT_RES = 32
 
 function blend(mode: string, base: number, c: number): number {
   switch (mode) {
@@ -130,12 +134,13 @@ function blend(mode: string, base: number, c: number): number {
 function stampMax(buf: Float32Array, W: number, H: number, tip: Mask, dab: Dab) {
   const r = (dab.d / 2) * 1.42
   const cos = Math.cos(dab.angle), sin = Math.sin(dab.angle)
-  const k = TIP_RES / dab.d
+  const N = tip.w
+  const k = N / dab.d
   for (let py = Math.max(0, Math.floor(dab.y - r)); py <= Math.min(H - 1, Math.ceil(dab.y + r)); py++)
     for (let px = Math.max(0, Math.floor(dab.x - r)); px <= Math.min(W - 1, Math.ceil(dab.x + r)); px++) {
       const dx = px + 0.5 - dab.x, dy = py + 0.5 - dab.y
-      const u = (dx * cos + dy * sin) * k + TIP_RES / 2 - 0.5
-      const v = (-dx * sin + dy * cos) * k + TIP_RES / 2 - 0.5
+      const u = (dx * cos + dy * sin) * k + N / 2 - 0.5
+      const v = (-dx * sin + dy * cos) * k + N / 2 - 0.5
       const val = sample(tip, u, v)
       const i = py * W + px
       if (val > buf[i]) buf[i] = val
@@ -170,8 +175,9 @@ export class StrokeBuffer {
     this.by0 = H
     this.A = new Float32Array(W * H)
     this.C = new Float32Array(W * H * 3)
-    this.tip = makeTip(tipRecipe(b))
-    this.grain = on(b, 'grainOn') ? makeGrain(grainRecipe(b)) : null
+    // drafts (tiny previews used to compare brushes) use small tips and grain: much faster to build
+    this.tip = makeTip(tipRecipe(b), ctx.draft ? DRAFT_RES : TIP_RES)
+    this.grain = on(b, 'grainOn') ? makeGrain(grainRecipe(b), ctx.draft ? DRAFT_RES : GRAIN_RES) : null
     this.adj = grainAdjust(b)
     if (on(b, 'dualOn')) this.dualBuf = new Float32Array(W * H)
   }
@@ -180,14 +186,14 @@ export class StrokeBuffer {
   get stamped() { return this.count }
 
   private grainAt(px: number, py: number) {
-    const gs = n(this.b, 'grainScale') * this.ctx.scale * 1.5
+    const gs = (n(this.b, 'grainScale') * this.ctx.scale * 1.5 * this.grain!.w) / GRAIN_RES
     return this.adj(sampleWrap(this.grain!, px / gs, py / gs))
   }
 
   /** Stamp second-tip dabs (Dual Brush); call with the full planned list, it continues where it left off. */
   addDual(dual: Dab[]) {
     if (!this.dualBuf) return
-    const dtip = makeTip(dualRecipe(this.b))
+    const dtip = makeTip(dualRecipe(this.b), this.ctx.draft ? DRAFT_RES : TIP_RES)
     for (let k = this.dualDone; k < dual.length; k++) stampMax(this.dualBuf, this.W, this.H, dtip, dual[k])
     this.dualDone = Math.max(this.dualDone, dual.length)
   }
@@ -218,14 +224,14 @@ export class StrokeBuffer {
       if (x1 < x0 || y1 < y0) continue
       this.bx0 = Math.min(this.bx0, x0); this.by0 = Math.min(this.by0, y0)
       this.bx1 = Math.max(this.bx1, x1); this.by1 = Math.max(this.by1, y1)
-      const k = TIP_RES / dab.d
+      const N = tip.w
+      const k = N / dab.d
       const kr = k / Math.max(0.05, dab.round)
       const fx = dab.flipX ? -1 : 1, fy = dab.flipY ? -1 : 1
       // u, v are linear in px: step them instead of recomputing
       const ux = fx * cos * k, uy = fx * sin * k
       const vx = -fy * sin * kr, vy = fy * cos * kr
-      const half = TIP_RES / 2 - 0.5
-      const N = TIP_RES
+      const half = N / 2 - 0.5
       const td = tip.data
       for (let py = y0; py <= y1; py++) {
         const dy = py + 0.5 - dab.y

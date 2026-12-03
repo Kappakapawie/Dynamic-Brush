@@ -18,28 +18,74 @@ export const NUDGES: { id: string; label: string; deltas: Record<string, number 
   { id: 'calmer', label: 'Calmer colour', deltas: { hueJitter: -0.04, satJitter: -0.1, briJitter: -0.1, fgbgJitter: -0.15 } },
 ]
 
-export function nudgesFor(step: StepId) {
-  const ids = new Set(genesOf(step).map((g) => g.id))
+export function nudgesFor(steps: StepId | readonly StepId[]) {
+  const ids = new Set((typeof steps === 'string' ? [steps] : steps).flatMap((st) => genesOf(st)).map((g) => g.id))
   return NUDGES.filter((nd) => Object.keys(nd.deltas).some((k) => ids.has(k)))
 }
 
+/** What the player can keep while exploring: plain-language groups of steps. */
+export const ASPECTS: { id: string; label: string; steps: StepId[] }[] = [
+  { id: 'shape', label: 'Shape', steps: ['tip'] },
+  { id: 'texture', label: 'Texture', steps: ['grain', 'breakup'] },
+  { id: 'motion', label: 'Motion', steps: ['stroke', 'motion'] },
+  { id: 'colour', label: 'Colour', steps: ['colour'] },
+  { id: 'flow', label: 'Flow', steps: ['flow'] },
+]
+
 export type BreedOptions = {
-  step: StepId
+  /** The step, or several steps (Explore varies every step that is not kept). */
+  step: StepId | readonly StepId[]
   /** Gene ids that must not change. */
   locks?: ReadonlySet<string>
-  /** 0..1: how far children move from their parents. */
-  strength: number
+  /** All eight children wild (new random values), instead of the usual close-to-wild spread. */
+  explore?: boolean
+  /** Only small variations, for fine-tuning a brush you nearly like. */
+  fine?: boolean
   nudge?: string
   /** How many brushes to return; the first is always the (first) parent. */
   count?: number
+  /**
+   * A small rendering of a brush (any numbers, same length for every brush). When given,
+   * cards are chosen to LOOK different, not just to have different numbers.
+   */
+  look?: (b: Brush) => ArrayLike<number>
 }
 
-/** Mutation strength after `rounds` rounds in a step: starts wide, narrows, never stops. */
-export function strengthFor(rounds: number, explore: boolean): number {
-  return explore ? 1 : Math.max(0.12, 0.65 * 0.8 ** rounds)
+/**
+ * Settings that make a motion control visible at all: a control on angle or roundness does
+ * nothing on a round tip, a scatter control nothing without scatter, a size control little
+ * with a high minimum size. In the Motion step, a child that switches such a control on
+ * gets its partner setting moved to where the effect shows (outside the step's own genes).
+ */
+const PARTNERS: Record<string, { gene: string; fix: (c: Brush, r: Rng) => void }> = {
+  angleControl: { gene: 'roundness', fix: (c, r) => { if ((c.roundness as number) > 0.6) c.roundness = 0.2 + r.next() * 0.3 } },
+  roundControl: { gene: 'minRoundness', fix: (c, r) => { if ((c.minRoundness as number) > 0.5) c.minRoundness = 0.1 + r.next() * 0.2 } },
+  scatterControl: { gene: 'scatter', fix: (c, r) => { if ((c.scatter as number) < 0.3) c.scatter = 0.5 + r.next() } },
+  sizeControl: { gene: 'minDiameter', fix: (c, r) => { if ((c.minDiameter as number) > 0.4) c.minDiameter = r.next() * 0.3 } },
+}
+
+/**
+ * Every round fans out from the pick: two close variations (fine-tuning), three clear
+ * ones and three wild ones (whole new looks for the step). It never narrows with rounds,
+ * so there is always plenty to choose from; picking a close card is how you fine-tune.
+ */
+export const SPREAD = [0.2, 0.2, 0.55, 0.55, 0.55, 1, 1, 1]
+export const FINE = [0.05, 0.06, 0.08, 0.1, 0.12, 0.14, 0.17, 0.2]
+const WILD = 1
+
+/** Random value anywhere in the gene's range. */
+function reroll(g: Gene, r: Rng): Brush[string] {
+  switch (g.kind) {
+    case 'num': return clampGene(g, g.min! + r.next() * (g.max! - g.min!))
+    case 'int':
+    case 'seed': return clampGene(g, g.min! + r.int(g.max! - g.min! + 1))
+    case 'bool': return r.next() < 0.5
+    case 'enum': return r.pick(g.options!)
+  }
 }
 
 function mutateGene(g: Gene, v: Brush[string], strength: number, r: Rng): Brush[string] {
+  if (strength >= WILD && r.next() < 0.6) return reroll(g, r)
   switch (g.kind) {
     case 'num':
     case 'int': {
@@ -47,61 +93,116 @@ function mutateGene(g: Gene, v: Brush[string], strength: number, r: Rng): Brush[
       return clampGene(g, (v as number) + r.gauss() * strength * span * 0.45)
     }
     case 'seed':
-      return r.next() < strength * 0.8 ? r.int(99999) : v
+      return r.next() < 0.3 + strength * 0.7 ? r.int(99999) : v
     case 'bool':
-      return r.next() < strength * 0.3 ? !v : v
+      return r.next() < strength * 0.35 ? !v : v
     case 'enum':
-      return r.next() < strength * 0.55 ? r.pick(g.options!) : v
+      return r.next() < strength * 0.6 ? r.pick(g.options!) : v
   }
 }
 
+/** How different two brushes look in one step's genes, 0 = same. */
+export function distance(a: Brush, b: Brush, genes: Gene[]): number {
+  let d = 0
+  for (const g of genes) {
+    const x = a[g.id], y = b[g.id]
+    if (g.kind === 'num' || g.kind === 'int') d += Math.abs((x as number) - (y as number)) / (g.max! - g.min!)
+    else if (x !== y) d += g.kind === 'seed' ? 0.5 : 1
+  }
+  return d
+}
+
+/** How much paint a look shows: difference from its top-left pixel (the paper). */
+function inkOf(look: ArrayLike<number>): number {
+  let d = 0
+  for (let i = 3; i < look.length; i++) d += Math.abs(look[i] - look[i % 3])
+  return d / look.length
+}
+
+function pixelDistance(a: ArrayLike<number>, b: ArrayLike<number>): number {
+  let d = 0
+  for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i])
+  return d / a.length
+}
+
+function child(parents: Brush[], genes: Gene[], strength: number, nudge: (typeof NUDGES)[number] | undefined, steps: readonly StepId[], locks: ReadonlySet<string>, r: Rng): Brush {
+  const c: Brush = { ...parents[0] }
+  // crossover
+  if (parents.length > 1) for (const g of genes) c[g.id] = r.pick(parents)[g.id]
+  // nudge: a push in a named direction, with some variety per child
+  if (nudge) {
+    for (const [id, dv] of Object.entries(nudge.deltas)) {
+      const g = GENE_BY_ID[id]
+      if (!g || !steps.includes(g.step) || locks.has(id)) continue
+      if (typeof dv === 'boolean') c[id] = dv
+      else c[id] = clampGene(g, (c[id] as number) + dv * (g.kind === 'num' ? (g.max! - g.min!) * 0.5 : 1) * (0.5 + r.next()))
+    }
+  }
+  // mutation: each gene changes with a probability that rises with strength
+  // about 3 genes change in a close variation, 9 in a clear one, 20 in a wild one (all, in a small step)
+  const pGene = Math.min(1, (2 + 18 * Math.min(1, strength) ** 1.5) / Math.max(1, genes.length))
+  for (const g of genes) if (r.next() < pGene) c[g.id] = mutateGene(g, c[g.id], strength * (nudge ? 0.5 : 1), r)
+  // a partner may move when only Motion is bred (advanced), or when its own step is varied too (never a kept part)
+  if (steps.includes('motion'))
+    for (const [id, p] of Object.entries(PARTNERS)) {
+      const own = GENE_BY_ID[p.gene].step
+      if (c[id] !== 'off' && c[id] !== parents[0][id] && !locks.has(p.gene) && (steps.length === 1 || steps.includes(own))) p.fix(c, r)
+    }
+  return c
+}
+
 /**
- * Breed the next generation within one step. One parent: mutate around it. Several:
- * cross gene by gene, then mutate. Genes outside the step, fixed genes and locked genes
- * are copied from the first parent unchanged.
+ * Breed the next generation within one step. One parent: vary around it. Several:
+ * cross gene by gene, then vary. Genes outside the step, fixed genes and locked genes
+ * are copied from the first parent unchanged. For each card a few candidates are made
+ * and the one most unlike the cards so far is kept, so the nine stay distinct.
  */
 export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush[] {
   if (parents.length === 0) throw new Error('breed needs at least one parent')
   const r = rng(seed)
   const count = opts.count ?? 9
   const locks = opts.locks ?? new Set<string>()
-  const genes = genesOf(opts.step).filter((g) => !locks.has(g.id))
+  const steps = typeof opts.step === 'string' ? [opts.step] : opts.step
+  const genes = steps.flatMap((st) => genesOf(st)).filter((g) => !locks.has(g.id))
   const nudge = opts.nudge ? NUDGES.find((x) => x.id === opts.nudge) : undefined
   const out: Brush[] = [{ ...parents[0] }]
-  for (let c = 1; c < count; c++) {
-    const child: Brush = { ...parents[0] }
-    // crossover
-    if (parents.length > 1) for (const g of genes) child[g.id] = r.pick(parents)[g.id]
-    // nudge: a push in a named direction, with some variety per child
-    if (nudge) {
-      for (const [id, dv] of Object.entries(nudge.deltas)) {
-        const g = GENE_BY_ID[id]
-        if (!g || g.step !== opts.step || locks.has(id)) continue
-        if (typeof dv === 'boolean') child[id] = dv
-        else child[id] = clampGene(g, (child[id] as number) + dv * (g.kind === 'num' ? (g.max! - g.min!) * 0.5 : 1) * (0.5 + r.next()))
-      }
+  const looks = opts.look ? [opts.look(out[0])] : null
+  // a card that barely paints is a wasted choice: needs at least half the parent's paint
+  const minInk = looks ? inkOf(looks[0]) * 0.5 : 0
+  for (let k = 1; k < count; k++) {
+    const strength = opts.explore ? WILD : (opts.fine ? FINE : SPREAD)[(k - 1) % SPREAD.length]
+    let best: Brush | null = null
+    let bestLook: ArrayLike<number> | undefined
+    let bestD = -1
+    // a few tries per card; with a look, keep trying (up to 12) while every try is too faint
+    for (let tries = 0; tries < 3 || (looks && bestD < 0 && tries < 12); tries++) {
+      const c = child(parents, genes, strength, nudge, steps, locks, r)
+      const cLook = opts.look?.(c)
+      let d = Math.min(...out.map((o, j) => (looks && cLook ? pixelDistance(looks[j], cLook) : distance(o, c, genes))))
+      if (cLook && inkOf(cLook) < minInk) d = -0.5 // only if every try is this faint
+      if (d > bestD) { best = c; bestD = d; bestLook = cLook }
     }
-    // mutation: each gene changes with a probability that rises with strength
-    const pGene = 0.3 + 0.55 * opts.strength
-    let changed = false
-    for (const g of genes) {
-      if (r.next() < pGene) {
-        const nv = mutateGene(g, child[g.id], opts.strength * (nudge ? 0.5 : 1), r)
-        if (nv !== child[g.id]) changed = true
-        child[g.id] = nv
-      }
-    }
-    // never return a plain copy of the parent as a "variation"
-    if (!changed && !nudge && genes.length > 0) {
+    if (looks) looks.push(bestLook!)
+    // never return a plain copy of a card already shown
+    if (distance(best!, out[0], genes) === 0 && genes.length > 0) {
       const g = r.pick(genes)
-      child[g.id] = g.kind === 'bool' ? !child[g.id] : mutateGene(g, child[g.id], 1, r)
+      best![g.id] = g.kind === 'bool' ? !best![g.id] : reroll(g, r)
     }
-    out.push(child)
+    out.push(best!)
   }
   return out
 }
 
-/** A first generation from a material: the material itself plus wide variations at the Tip step. */
-export function firstGeneration(base: Brush, seed: number): Brush[] {
-  return breed([base], { step: 'tip', strength: 0.8 }, seed)
+/** Every step: what Explore varies when nothing is kept. */
+export const ALL_STEPS: StepId[] = ['tip', 'grain', 'breakup', 'stroke', 'motion', 'colour', 'flow']
+
+/** Steps Explore varies when the given aspects are kept. */
+export function stepsToVary(kept: readonly string[]): StepId[] {
+  const keptSteps = new Set(ASPECTS.filter((a) => kept.includes(a.id)).flatMap((a) => a.steps))
+  return ALL_STEPS.filter((st) => !keptSteps.has(st))
+}
+
+/** A first generation from a material: the material itself plus eight whole, different brushes. */
+export function firstGeneration(base: Brush, seed: number, look?: BreedOptions['look']): Brush[] {
+  return breed([base], { step: ALL_STEPS, look }, seed)
 }

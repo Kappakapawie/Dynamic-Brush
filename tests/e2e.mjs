@@ -57,8 +57,15 @@ try {
   if (!(await page.getByText('Default stroke').isVisible())) fail('no Default stroke button after scribbling')
   if (shots) await page.screenshot({ path: `${shots}/2-scribble.png` })
 
-  // next step, demo, big canvas, export panel
+  // keep a part, fine-tune, then the advanced step-by-step mode, demo, big canvas, export panel
   await page.getByText('Default stroke').click()
+  await page.locator('.keep').filter({ hasText: 'Shape' }).click()
+  await cards.nth(3).locator('canvas').click({ position: { x: 40, y: 40 } })
+  await page.getByRole('button', { name: 'Fine-tune' }).click()
+  await cards.nth(2).locator('canvas').click({ position: { x: 40, y: 40 } })
+  await page.waitForTimeout(300)
+  if (shots) await page.screenshot({ path: `${shots}/2b-keep-fine.png` })
+  await page.getByText('Step by step (advanced)').click()
   await page.getByText('Next step →').click()
   await page.waitForTimeout(300)
   await page.getByText('▶ Play all').click()

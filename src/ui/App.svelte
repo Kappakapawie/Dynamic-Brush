@@ -1,24 +1,32 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { type Brush, genesOf, MATERIALS, materialBrush, type StepId, STEPS } from '../engine/brush'
-  import { breed, firstGeneration, nudgesFor, strengthFor } from '../engine/evolve'
+  import { ASPECTS, breed, firstGeneration, nudgesFor, stepsToVary } from '../engine/evolve'
   import type { Path } from '../engine/path'
   import { hashSeed } from '../engine/random'
   import BigCanvas from './BigCanvas.svelte'
   import Card from './Card.svelte'
   import ExportPanel from './ExportPanel.svelte'
   import { get, set } from './store'
+  import { renderScene } from './scene'
   import { hexToRgb } from './util'
 
-  type Round = { stepIdx: number; rounds: number; candidates: Brush[]; gen: number }
+  type Mode = 'explore' | 'steps'
+  type Round = { mode: Mode; stepIdx: number; rounds: number; candidates: Brush[]; gen: number }
   type Saved = { id: string; name: string; brush: Brush; stepIdx: number; savedAt: number }
 
   // the step a brush must switch on to show anything new
   const ENABLER: Partial<Record<StepId, string>> = { grain: 'grainOn', breakup: 'dualOn', colour: 'colorOn' }
 
   let started = $state(false)
+  /** Explore (main): whole brushes vary. Steps (advanced): one group of settings at a time. */
+  let mode = $state<Mode>('explore')
+  /** Aspects kept while exploring (ASPECTS ids). */
+  let kept = $state<string[]>([])
+  let fine = $state(false)
   let stepIdx = $state(0)
   let rounds = $state(0)
+  let lap = $state(1)
   let gen = $state(1)
   let candidates = $state<Brush[]>([])
   let history = $state<Round[]>([])
@@ -44,14 +52,16 @@
   const step = $derived(STEPS[stepIdx])
   const fg = $derived(hexToRgb(fgHex))
   const bg = $derived(hexToRgb(bgHex))
-  const scene = $derived({ fg, bg, paper: hexToRgb(paperHex), plain, step: step.id, scribble })
-  const nudges = $derived(nudgesFor(step.id))
+  const sceneStep = $derived<StepId>(mode === 'steps' ? step.id : 'tip')
+  const scene = $derived({ fg, bg, paper: hexToRgb(paperHex), plain, step: sceneStep, scribble })
+  const varySteps = $derived<StepId[]>(mode === 'explore' ? stepsToVary(kept) : [step.id])
+  const nudges = $derived(nudgesFor(varySteps))
   const stepGenes = $derived(genesOf(step.id))
   const lastRender = $derived(renderMs.length === 9 ? Math.round(renderMs.reduce((a, b) => a + b, 0)) : null)
   const seedOf = (i: number) => hashSeed(gen, i)
 
   function remember() {
-    history = [...history.slice(-60), { stepIdx, rounds, candidates, gen }]
+    history = [...history.slice(-60), { mode, stepIdx, rounds, candidates, gen }]
   }
 
   function setGeneration(kids: Brush[]) {
@@ -65,17 +75,24 @@
     history = []
     stepIdx = 0
     rounds = 0
+    lap = 1
     visited = [0]
     locks = []
-    setGeneration(firstGeneration(materialBrush(materialId), Date.now() & 0xffff))
+    mode = 'explore'
+    kept = []
+    fine = false
+    setGeneration(firstGeneration(materialBrush(materialId), Date.now() & 0xffff, lookFor('tip')))
     started = true
   }
 
+  /** Tiny rendering used to keep the nine cards looking different from each other. */
+  const lookFor = (st: StepId) => (b: Brush) => renderScene(b, 5, { w: 60, h: 36, fg, bg, paper: hexToRgb(paperHex), plain: true, step: st, scribble: [], draft: true }).rgb
+
   function breedFrom(parents: Brush[], opts: { explore?: boolean; nudge?: string } = {}) {
     remember()
-    rounds = opts.explore ? 0 : rounds + 1
-    const strength = strengthFor(rounds, !!opts.explore)
-    setGeneration(breed(parents, { step: step.id, locks: new Set(locks), strength, nudge: opts.nudge }, hashSeed(gen, 77)))
+    rounds++
+    const locked = mode === 'steps' ? new Set(locks) : new Set<string>()
+    setGeneration(breed(parents, { step: varySteps, locks: locked, explore: opts.explore, fine: fine && !opts.explore, nudge: opts.nudge, look: lookFor(sceneStep) }, hashSeed(gen, 77)))
   }
 
   const pick = (i: number) => breedFrom([candidates[i]])
@@ -87,8 +104,10 @@
     selected = selected.includes(i) ? selected.filter((x) => x !== i) : [...selected, i].slice(-3)
   }
 
+  /** Steps loop: after the last one you start another lap at Tip, keeping everything chosen. */
   function gotoStep(k: number, from: Brush = candidates[0]) {
-    if (k < 0 || k >= STEPS.length) return
+    k = (k + STEPS.length) % STEPS.length
+    if (k === stepIdx + 1 - STEPS.length) lap++
     remember()
     stepIdx = k
     rounds = 0
@@ -97,7 +116,7 @@
     const enabler = ENABLER[id]
     // entering an optional step: show variations with it switched on, keep "off" as card 1
     const seedParent = enabler && !from[enabler] ? { ...from, [enabler]: true } : from
-    const kids = breed([seedParent], { step: id, locks: new Set(locks), strength: strengthFor(0, false) }, hashSeed(gen, k, 31))
+    const kids = breed([seedParent], { step: id, locks: new Set(locks), look: lookFor(id) }, hashSeed(gen, k, 31))
     kids[0] = from
     if (enabler && !from[enabler]) kids[1] = seedParent
     setGeneration(kids)
@@ -107,11 +126,30 @@
     const last = history[history.length - 1]
     if (!last) return
     history = history.slice(0, -1)
+    mode = last.mode ?? 'explore'
     stepIdx = last.stepIdx
     rounds = last.rounds
     candidates = last.candidates
     gen = last.gen
     selected = []
+  }
+
+  function setMode(m: Mode) {
+    if (m === mode) return
+    if (m === 'steps') {
+      mode = 'steps'
+      gotoStep(stepIdx)
+    } else {
+      remember()
+      mode = 'explore'
+      rounds = 0
+      setGeneration(breed([candidates[0]], { step: stepsToVary(kept), look: lookFor('tip') }, hashSeed(gen, 55)))
+    }
+  }
+
+  function toggleKeep(id: string) {
+    const next = kept.includes(id) ? kept.filter((x) => x !== id) : [...kept, id]
+    if (stepsToVary(next).length > 0) kept = next
   }
 
   function toggleLock(id: string) {
@@ -137,9 +175,9 @@
     showLibrary = false
     started = true
     history = []
-    visited = STEPS.map((_, i) => i).filter((i) => i <= s.stepIdx)
-    stepIdx = s.stepIdx
-    gotoStep(s.stepIdx, s.brush)
+    mode = 'explore'
+    rounds = 0
+    setGeneration(breed([s.brush], { step: stepsToVary(kept), look: lookFor('tip') }, hashSeed(gen, 91)))
   }
 
   // persistence -----------------------------------------------------------------------
@@ -148,6 +186,9 @@
     saved = (await get<Saved[]>('saved')) ?? []
     if (sess && Array.isArray(sess.candidates) && sess.candidates.length) {
       ;({ stepIdx, rounds, gen, candidates, visited, locks, fgHex, bgHex, paperHex, plain, simulate, scribble } = sess as never)
+      mode = (sess.mode as Mode) ?? 'explore'
+      kept = (sess.kept as string[]) ?? []
+      fine = !!sess.fine
       history = (sess.history as Round[]) ?? []
       started = true
     }
@@ -156,7 +197,7 @@
 
   let saveTimer = 0
   $effect(() => {
-    const snap = $state.snapshot({ stepIdx, rounds, gen, candidates, visited, locks, fgHex, bgHex, paperHex, plain, simulate, scribble, history: history.slice(-20) })
+    const snap = $state.snapshot({ mode, kept, fine, stepIdx, rounds, gen, candidates, visited, locks, fgHex, bgHex, paperHex, plain, simulate, scribble, history: history.slice(-20) })
     if (!loaded || !started) return
     clearTimeout(saveTimer)
     saveTimer = window.setTimeout(() => set('session', snap), 400)
@@ -171,8 +212,8 @@
     if (e.key >= '1' && e.key <= '9') pick(Number(e.key) - 1)
     else if (e.key === 'e') explore()
     else if (e.key === 'Backspace' || (e.key === 'z' && (e.ctrlKey || e.metaKey))) back()
-    else if (e.key === 'ArrowRight') gotoStep(stepIdx + 1)
-    else if (e.key === 'ArrowLeft') gotoStep(stepIdx - 1)
+    else if (mode === 'steps' && e.key === 'ArrowRight') gotoStep(stepIdx + 1)
+    else if (mode === 'steps' && e.key === 'ArrowLeft') gotoStep(stepIdx - 1)
   }
 </script>
 
@@ -199,7 +240,7 @@
     {#each saved as s (s.id)}
       <div class="saved">
         <span>{s.name}</span>
-        <span class="muted">{STEPS[s.stepIdx].name} · {new Date(s.savedAt).toLocaleDateString()}</span>
+        <span class="muted">{new Date(s.savedAt).toLocaleDateString()}</span>
         <button onclick={() => resume(s)}>Continue</button>
         <button onclick={() => (exporting = s.brush)}>Export</button>
         <button onclick={() => (saved = saved.filter((x) => x.id !== s.id))} aria-label="Delete">✕</button>
@@ -211,7 +252,7 @@
 {#if !started}
   <main class="start">
     <h1>Discover a brush</h1>
-    <p class="lead">Pick a starting material. Then breed: click the strokes you like, and the next nine grow from them.</p>
+    <p class="lead">Pick a starting material. You get nine different brushes; click the one you like, and the next nine grow from it.</p>
     <div class="materials">
       {#each MATERIALS as m (m.id)}
         <button class="material" onclick={() => start(m.id)} data-testid="material">{m.name}</button>
@@ -219,6 +260,11 @@
     </div>
   </main>
 {:else}
+  <div class="modes">
+    <button class="mode" class:active={mode === 'explore'} onclick={() => setMode('explore')}>Explore</button>
+    <button class="mode" class:active={mode === 'steps'} onclick={() => setMode('steps')} title="Advanced: vary one group of Photoshop settings at a time">Step by step (advanced)</button>
+  </div>
+  {#if mode === 'steps'}
   <nav class="steps" aria-label="Steps">
     {#each STEPS as st, k (st.id)}
       <button class="step" class:active={k === stepIdx} class:seen={visited.includes(k)} onclick={() => gotoStep(k)}>
@@ -227,15 +273,21 @@
     {/each}
     <span class="step future" title="Coming later">8 Wet mixing</span>
   </nav>
+  {/if}
 
   <main class="breed">
     <div class="toolbar">
       <div class="info">
-        <strong>{step.name}</strong> <span class="muted">· {step.blurb} · round {rounds + 1}</span>
+        {#if mode === 'explore'}
+          <strong>{fine ? 'Fine-tune' : 'Explore'}</strong> <span class="muted">· {fine ? 'small changes to your brush' : 'click the brush you like best'} · round {rounds + 1}</span>
+        {:else}
+          <strong>{step.name}</strong> <span class="muted">· {step.blurb} · round {rounds + 1}{lap > 1 ? ` · lap ${lap}` : ''}</span>
+        {/if}
       </div>
       <div class="actions">
         <button onclick={back} disabled={history.length === 0} title="Back (Backspace)">↶ Back</button>
-        <button onclick={explore} title="Wild variations again (E)">✦ Explore</button>
+        <button onclick={explore} title="Nine wild new brushes (E)">✦ Surprise me</button>
+        {#if mode === 'explore'}<button class:on={fine} onclick={() => (fine = !fine)} title="Only small changes from now on">{fine ? '✓ Fine-tune' : 'Fine-tune'}</button>{/if}
         {#if selected.length >= 2}<button class="primary" onclick={cross}>Cross {selected.length}</button>{/if}
         <button onclick={playAll}>▶ Play all</button>
         {#if scribble.length}<button onclick={() => (scribble = [])}>Default stroke</button>{/if}
@@ -248,16 +300,26 @@
             <button type="button" onclick={() => (naming = null)} aria-label="Cancel">✕</button>
           </form>
         {/if}
-        {#if stepIdx < STEPS.length - 1}<button onclick={() => gotoStep(stepIdx + 1)}>Next step →</button>{/if}
+        {#if mode === 'steps'}<button onclick={() => gotoStep(stepIdx + 1)}>{stepIdx < STEPS.length - 1 ? 'Next step →' : 'Back to Tip ↻'}</button>{/if}
         <button class="primary" onclick={() => (exporting = candidates[0])}>Done · Export</button>
       </div>
     </div>
 
+    {#if mode === 'explore'}
+      <div class="keeps" aria-label="Keep">
+        <span class="muted">Keep:</span>
+        {#each ASPECTS as a (a.id)}
+          <button class="chip keep" class:kept={kept.includes(a.id)} onclick={() => toggleKeep(a.id)} title={kept.includes(a.id) ? `${a.label} stays as it is` : `${a.label} keeps changing`}>
+            {kept.includes(a.id) ? '✓' : ''} {a.label}
+          </button>
+        {/each}
+      </div>
+    {/if}
     <div class="nudges">
       {#each nudges as nd (nd.id)}<button class="chip" onclick={() => nudge(nd.id)}>{nd.label}</button>{/each}
-      <button class="chip ghost" onclick={() => (showLocks = !showLocks)}>🔒 Lock traits {locks.filter((l) => stepGenes.some((g) => g.id === l)).length || ''}</button>
+      {#if mode === 'steps'}<button class="chip ghost" onclick={() => (showLocks = !showLocks)}>🔒 Lock settings {locks.filter((l) => stepGenes.some((g) => g.id === l)).length || ''}</button>{/if}
     </div>
-    {#if showLocks}
+    {#if mode === 'steps' && showLocks}
       <div class="locks">
         {#each stepGenes as g (g.id)}
           <button class="chip" class:locked={locks.includes(g.id)} onclick={() => toggleLock(g.id)}>{locks.includes(g.id) ? '🔒' : '🔓'} {g.label}</button>
@@ -286,7 +348,7 @@
     </div>
     <p class="foot muted">
       Click a stroke to breed from it · drag on any card to draw, and your scribble repeats on all nine · ＋ to pick 2-3 and
-      cross them · keys 1-9, E, ←/→, Backspace{#if lastRender !== null} · last nine drawn in {lastRender} ms{/if}
+      cross them · keys 1-9, E, Backspace{#if lastRender !== null} · last nine drawn in {lastRender} ms{/if}
     </p>
   </main>
 {/if}
@@ -296,7 +358,7 @@
     brush={bigBrush}
     {fg}
     {bg}
-    step={step.id}
+    step={sceneStep}
     {simulate}
     paper={paperHex}
     onclose={() => (bigBrush = null)}
@@ -322,6 +384,12 @@
   .lead { color: var(--muted); margin: 0 0 28px; }
   .materials { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
   .material { font-size: 16px; padding: 14px 22px; border-radius: 12px; }
+  .modes { display: flex; gap: 4px; padding: 10px 18px 0; }
+  .mode { border-radius: 99px; padding: 6px 14px; background: transparent; border: 1px solid var(--line); color: var(--muted); }
+  .mode.active { background: var(--panel-2, #2a2833); color: var(--text); border-color: var(--accent); }
+  .keeps { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 6px; font-size: 13px; }
+  .chip.kept { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  button.on { border-color: var(--accent); color: var(--accent); }
   .steps { display: flex; gap: 4px; padding: 10px 18px 0; overflow-x: auto; }
   .step { display: flex; align-items: center; gap: 6px; border-radius: 99px; padding: 6px 12px; background: transparent; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
   .step.seen { color: var(--text); }
