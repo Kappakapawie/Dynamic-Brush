@@ -121,6 +121,53 @@ function inkOf(look: ArrayLike<number>): number {
   return d / look.length
 }
 
+/**
+ * The least paint a card may show (on the tiny look), whatever the parent has. Healthy
+ * materials show 0.036-0.12; brushes that compound fades, low flow and inverted grain
+ * drift below 0.01 and look "destroyed". Without a fixed floor a faint pick lets every
+ * later card be just as faint.
+ */
+export const MIN_INK = 0.02
+
+/**
+ * Settings that make a brush paint less, each with a way back to healthy, tried in order
+ * until the brush shows enough paint again. Locked settings are left alone.
+ */
+const FADERS: { genes: string[]; fix: (c: Brush) => void }[] = [
+  { genes: ['flow', 'opacity'], fix: (c) => { c.flow = Math.max(c.flow as number, 0.45); c.opacity = Math.max(c.opacity as number, 0.7) } },
+  { genes: ['opacityControl', 'flowControl', 'sizeControl'], fix: (c) => { for (const k of ['opacityControl', 'flowControl', 'sizeControl']) if (c[k] === 'fade' || c[k] === 'tilt') c[k] = 'pressure' } },
+  { genes: ['grainDepth', 'grainInvert', 'grainBrightness'], fix: (c) => { c.grainDepth = Math.min(c.grainDepth as number, 0.6); c.grainInvert = false; c.grainBrightness = Math.max(c.grainBrightness as number, 0) } },
+  { genes: ['scatter', 'tipPorosity', 'minDiameter'], fix: (c) => { c.scatter = Math.min(c.scatter as number, 0.8); c.tipPorosity = Math.min(c.tipPorosity as number, 0.4); c.minDiameter = Math.max(c.minDiameter as number, 0.3) } },
+  { genes: ['grainMode', 'grainEachTip'], fix: (c) => { c.grainMode = 'multiply'; c.grainEachTip = false; c.grainBrightness = Math.max(c.grainBrightness as number, 0.2) } },
+  { genes: ['dualOn', 'opacityJitter', 'flowJitter'], fix: (c) => { c.dualOn = false; c.opacityJitter = Math.min(c.opacityJitter as number, 0.3); c.flowJitter = Math.min(c.flowJitter as number, 0.3) } },
+  { genes: ['briJitter', 'fgbgJitter', 'purity'], fix: (c) => { c.briJitter = Math.min(c.briJitter as number, 0.3); c.fgbgJitter = Math.min(c.fgbgJitter as number, 0.4); c.purity = Math.max(c.purity as number, -0.3) } },
+  { genes: ['spacing', 'sizeJitter'], fix: (c) => { c.spacing = Math.min(c.spacing as number, 0.25); c.sizeJitter = Math.min(c.sizeJitter as number, 0.4) } },
+  { genes: ['roundness', 'minRoundness', 'roundJitter'], fix: (c) => { c.roundness = Math.max(c.roundness as number, 0.55); c.minRoundness = Math.max(c.minRoundness as number, 0.4); c.roundJitter = Math.min(c.roundJitter as number, 0.3) } },
+  { genes: ['grainOn'], fix: (c) => { c.grainOn = false } },
+]
+
+/**
+ * Pull a too-faint brush back step by step until its look shows `minInk` paint. Only
+ * settings in `free` (the ones this card may vary; never a kept part) are touched.
+ */
+function repairInk(c: Brush, look: (b: Brush) => ArrayLike<number>, minInk: number, free: ReadonlySet<string>): { b: Brush; look: ArrayLike<number> } {
+  let cur = c, l = look(c)
+  for (const f of FADERS) {
+    if (inkOf(l) >= minInk) break
+    const next = { ...cur }
+    f.fix(next)
+    let moved = false
+    for (const g of f.genes) {
+      if (!free.has(g)) next[g] = cur[g]
+      else if (next[g] !== cur[g]) moved = true
+    }
+    if (!moved) continue
+    cur = next
+    l = look(cur)
+  }
+  return { b: cur, look: l }
+}
+
 function pixelDistance(a: ArrayLike<number>, b: ArrayLike<number>): number {
   let d = 0
   for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i])
@@ -185,8 +232,13 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
   const nudge = opts.nudge ? NUDGES.find((x) => x.id === opts.nudge) : undefined
   const out: Brush[] = [{ ...parents[0] }]
   const looks = opts.look ? [opts.look(out[0])] : null
+  // a parent that barely paints: the new cards grow from a repaired copy (card 0 stays as it is)
+  if (looks && opts.look && inkOf(looks[0]) < MIN_INK) {
+    const fixed = repairInk(parents[0], opts.look, MIN_INK, new Set(genes.map((g) => g.id))).b
+    parents = [fixed, ...parents.slice(1)]
+  }
   // a card that barely paints is a wasted choice: needs at least 60% of the parent's paint
-  const minInk = looks ? inkOf(looks[0]) * 0.6 : 0
+  const minInk = looks ? Math.max(inkOf(looks[0]) * 0.6, MIN_INK) : 0
   for (let k = 1; k < count; k++) {
     const slot = opts.plan?.[k - 1]
     const slotSteps = slot ? slot.steps : steps
@@ -203,6 +255,16 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
       let d = Math.min(...out.map((o, j) => (looks && cLook ? pixelDistance(looks[j], cLook) : distance(o, c, slotGenes))))
       if (cLook && inkOf(cLook) < minInk) d = -0.5 // only if every try is this faint
       if (d > bestD) { best = c; bestD = d; bestLook = cLook }
+    }
+    // still too faint after every try (a faint parent): repair it rather than pass it on
+    if (looks && opts.look && inkOf(bestLook!) < minInk) {
+      ({ b: best, look: bestLook } = repairInk(best!, opts.look, minInk, new Set(slotGenes.map((g) => g.id))))
+      // last resort: a small, safe variation of the parent
+      for (let t = 0; t < 6 && inkOf(bestLook!) < minInk; t++) {
+        const c = child(parents, slotGenes, 0.15, undefined, slotSteps, locks, r)
+        const cl = opts.look(c)
+        if (inkOf(cl) > inkOf(bestLook!)) { best = c; bestLook = cl }
+      }
     }
     if (looks) looks.push(bestLook!)
     // never return a plain copy of a card already shown

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { GENES, genesOf, materialBrush, type StepId, STEPS } from '../src/engine/brush'
-import { ALL_STEPS, ASPECTS, breed, distance, exploreRound, firstGeneration, nudgesFor, stepsToVary } from '../src/engine/evolve'
+import { ALL_STEPS, ASPECTS, breed, distance, exploreRound, firstGeneration, MIN_INK, nudgesFor, stepsToVary } from '../src/engine/evolve'
+import { renderScene } from '../src/ui/scene'
 
 const parent = materialBrush('charcoal')
 
@@ -147,5 +148,32 @@ describe('nudges', () => {
     expect(nudgesFor('colour').map((x) => x.id)).toContain('livelier')
     expect(nudgesFor('tip').map((x) => x.id)).not.toContain('livelier')
     expect(nudgesFor(ALL_STEPS).length).toBeGreaterThan(10)
+  })
+})
+
+describe('faint brushes', () => {
+  // a brush that drifted to almost no paint while exploring from Crosshatch (seen by the user)
+  const faint = {
+    ...materialBrush('crosshatch'), tipForm: 'splotch', grainType: 'burlap', grainScale: 0.25, grainInvert: true, grainDepth: 0.9,
+    dualForm: 'round', dualMode: 'linearBurn', dualSize: 1.76, dualScatter: 1.08, dualCount: 4, spacing: 0.02, minDiameter: 0.13,
+    scatter: 2.66, bothAxes: true, count: 3, countJitter: 1, roundControl: 'fade', opacityControl: 'tilt', fadeSteps: 134,
+    buildUp: true, colorOn: true, purity: -1, flow: 0.08, opacityJitter: 0.32, flowJitter: 0.2, wetEdges: true,
+  }
+  const paper = [0.96, 0.94, 0.9] as [number, number, number]
+  const look = (b: typeof faint) => renderScene(b, 5, { w: 60, h: 36, fg: [0.12, 0.11, 0.14], bg: [0.77, 0.33, 0.25], paper, plain: true, step: 'tip', scribble: [], draft: true }).rgb
+  const ink = (l: ArrayLike<number>) => { let d = 0; for (let i = 3; i < l.length; i++) d += Math.abs(l[i] - l[i % 3]); return d / l.length }
+
+  it('never passes a faint parent on: every new card paints at least MIN_INK', () => {
+    expect(ink(look(faint))).toBeLessThan(MIN_INK)
+    for (const seed of [1, 2, 3]) {
+      const { brushes } = exploreRound([faint], [], seed, { look })
+      for (const b of brushes.slice(1)) expect(ink(look(b))).toBeGreaterThanOrEqual(MIN_INK)
+    }
+  })
+
+  it('repairs only parts that are not kept', () => {
+    const { brushes } = exploreRound([faint], ['flow', 'motion'], 4, { look })
+    const kept = [...genesOf('flow'), ...genesOf('motion'), ...genesOf('stroke')]
+    for (const b of brushes) for (const g of kept) expect(b[g.id]).toEqual(faint[g.id as keyof typeof faint])
   })
 })
