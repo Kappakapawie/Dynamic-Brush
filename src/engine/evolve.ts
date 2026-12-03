@@ -63,7 +63,12 @@ export type PlanSlot = {
   steps: StepId[]; strength: number; genes?: string[]; spice?: boolean; enable?: string[]
   /** Lean toward real art tools ('real') or past them ('fantasy'). */
   mood?: Mood
+  /** How far this round may go past real tools, 0 (first round) .. 1 (after RAMP_ROUNDS). */
+  heat?: number
 }
+
+/** Rounds until the middle and fantasy columns may go all the way (the user: "too extreme too quickly"). */
+export const RAMP_ROUNDS = 8
 export type Mood = 'real' | 'mid' | 'fantasy'
 
 const num = (c: Brush, id: string) => c[id] as number
@@ -91,14 +96,22 @@ export function fantasyScore(b: Brush): number {
   return f
 }
 
-/** Pull a brush toward what a real tool does (only genes the card may vary). */
-function tame(c: Brush, genes: Gene[]) {
+/**
+ * Pull a brush toward what a real tool does (only genes the card may vary). `loose` 0 =
+ * fully realistic caps; 1 = no caps at all; in between, each cap moves toward the gene's max.
+ */
+function tame(c: Brush, genes: Gene[], loose = 0) {
   const may = new Set(genes.map((g) => g.id))
-  const cap = (id: string, hi: number) => { if (may.has(id)) c[id] = Math.min(num(c, id), hi) }
+  const cap = (id: string, hi: number) => {
+    if (!may.has(id)) return
+    const g = GENE_BY_ID[id]
+    c[id] = clampGene(g, Math.min(num(c, id), hi + loose * (g.max! - hi)))
+  }
   cap('hueJitter', 0.02); cap('satJitter', 0.15); cap('briJitter', 0.15); cap('fgbgJitter', 0.3)
-  if (may.has('purity')) c.purity = Math.max(-0.2, Math.min(0.2, num(c, 'purity')))
+  if (may.has('purity')) { const p = 0.2 + loose * 0.8; c.purity = Math.max(-p, Math.min(p, num(c, 'purity'))) }
   cap('scatter', 0.35); cap('count', 2); cap('countJitter', 0.2); cap('sizeJitter', 0.3); cap('angleJitter', 0.15); cap('roundJitter', 0.2)
   cap('spacing', 0.3); cap('dualScatter', 0.8); cap('opacityJitter', 0.2); cap('flowJitter', 0.2)
+  if (loose >= 0.5) return // modes and flips are allowed once a round is loose enough
   if (may.has('flipXJitter')) c.flipXJitter = false
   if (may.has('flipYJitter')) c.flipYJitter = false
   if (may.has('blendMode') && EXOTIC_BLEND.has(c.blendMode as string)) c.blendMode = 'multiply'
@@ -107,22 +120,26 @@ function tame(c: Brush, genes: Gene[]) {
   if (may.has('dualMode') && EXOTIC_DUAL.has(c.dualMode as string)) c.dualMode = 'multiply'
 }
 
-/** Push a brush past what real tools do: a random handful of fantasy traits (only genes the card may vary). */
-function craze(c: Brush, genes: Gene[], r: Rng) {
+/**
+ * Push a brush past what real tools do: a random handful of fantasy traits (only genes the
+ * card may vary). `heat` 0..1 sets how many traits and how strong: one mild trait in the
+ * first round, two to four full ones once the ramp is done.
+ */
+function craze(c: Brush, genes: Gene[], r: Rng, heat = 1) {
   const may = new Set(genes.map((g) => g.id))
   const set = (id: string, v: Brush[string]) => { if (may.has(id)) c[id] = v }
+  const k = 0.35 + 0.65 * heat // strength of each trait
   const traits = [
-    () => { set('colorOn', true); set('hueJitter', 0.15 + r.next() * 0.35); set('satJitter', 0.4 + r.next() * 0.6); set('colorPerTip', true) },
-    () => { set('scatter', 1 + r.next() * 2); set('count', 3 + r.int(4)); set('bothAxes', true) },
-    () => { set('sizeJitter', 0.5 + r.next() * 0.5); set('angleJitter', 0.5 + r.next() * 0.5); set('flipXJitter', true) },
-    () => { set('blendMode', r.pick([...EXOTIC_BLEND])) },
-    () => { set('grainMode', r.pick([...EXOTIC_TEXTURE])) },
-    () => { set('dualOn', true); set('dualScatter', 1 + r.next()); set('dualMode', r.pick([...EXOTIC_DUAL])) },
-    () => { set('colorOn', true); set('fgbgJitter', 0.6 + r.next() * 0.4); set('briJitter', 0.3 + r.next() * 0.4) },
+    () => { set('colorOn', true); set('hueJitter', (0.05 + r.next() * 0.4) * k); set('satJitter', (0.2 + r.next() * 0.8) * k); set('colorPerTip', true) },
+    () => { set('scatter', (0.6 + r.next() * 2.2) * k); set('count', 1 + Math.round((2 + r.int(4)) * k)) },
+    () => { set('sizeJitter', (0.3 + r.next() * 0.7) * k); set('angleJitter', (0.3 + r.next() * 0.7) * k); if (heat > 0.5) set('flipXJitter', true) },
+    () => { if (heat >= 0.4) set('blendMode', r.pick([...EXOTIC_BLEND])); else set('wetEdges', true) },
+    () => { if (heat >= 0.4) set('grainMode', r.pick([...EXOTIC_TEXTURE])); else set('grainDepth', Math.min(1, num(c, 'grainDepth') + 0.3)) },
+    () => { set('dualOn', true); set('dualScatter', (0.6 + r.next()) * k); if (heat >= 0.5) set('dualMode', r.pick([...EXOTIC_DUAL])) },
+    () => { set('colorOn', true); set('fgbgJitter', (0.4 + r.next() * 0.6) * k); set('briJitter', (0.15 + r.next() * 0.5) * k) },
   ]
-  // two to four traits, so fantasy cards are crazy in different ways
-  const n = 2 + r.int(3)
-  for (let k = 0; k < n; k++) r.pick(traits)()
+  const n = heat < 0.25 ? 1 : 2 + r.int(1 + Math.round(heat * 2))
+  for (let t = 0; t < n; t++) r.pick(traits)()
 }
 
 /**
@@ -325,8 +342,11 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
       const c = child(parents, slotGenes, strength, nudge, slotSteps, locks, r)
       if (slot && !slot.genes) for (const id of ENABLERS[slotSteps.length === 1 ? slotSteps[0] : ''] ?? []) if (!locks.has(id)) c[id] = true
       if (slot?.spice) spice(c, slotGenes, r)
+      // realistic cards stay realistic; the other columns may go further as rounds go on
+      const heat = slot?.heat ?? 1
       if (slot?.mood === 'real') tame(c, slotGenes)
-      else if (slot?.mood === 'fantasy') craze(c, slotGenes, r)
+      else if (slot?.mood === 'mid') tame(c, slotGenes, 0.15 + 0.85 * heat)
+      else if (slot?.mood === 'fantasy') { tame(c, slotGenes, 0.35 + 0.65 * heat); craze(c, slotGenes, r, heat) }
       for (const id of slot?.enable ?? []) if (slotGenes.some((g) => g.id === id)) c[id] = true
       const cLook = opts.look?.(c)
       let d = Math.min(...out.map((o, j) => (looks && cLook ? pixelDistance(looks[j], cLook) : distance(o, c, slotGenes))))
@@ -485,7 +505,8 @@ export function exploreRound(parents: Brush[], kept: readonly string[], seed: nu
     while (plan.length < 8) wild(heart.length ? 'New around ♥' : 'All new')
   }
   // two cards lean realistic, three stay in between, three go fantasy (spread over the plan)
-  MOODS.forEach((m, k) => { if (plan[k]) plan[k].mood = m })
+  const heat = Math.min(1, (opts.depth ?? RAMP_ROUNDS) / RAMP_ROUNDS)
+  MOODS.forEach((m, k) => { if (plan[k]) { plan[k].mood = m; plan[k].heat = heat } })
   const brushes = breed(parents, { step: ALL_STEPS.filter((st) => genesOf(st).some((g) => allFree.includes(g.id))), plan, look: opts.look, nudge: opts.nudge, lively: opts.lively ?? true }, seed)
   return placeByFantasy(brushes, [null, ...tags])
 }

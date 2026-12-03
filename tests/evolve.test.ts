@@ -186,6 +186,14 @@ describe('realistic (left) to fantasy (right)', () => {
     }
     expect(r).toBeGreaterThan(l * 2)
   })
+  it('ramps up: early rounds are far less crazy than late ones, and the left column stays realistic', () => {
+    const total = (depth: number) => [1, 2, 3, 4, 5, 6].reduce((a, seed) => a + exploreRound([parent], [], seed, { depth }).brushes.slice(1).reduce((x, b) => x + fantasyScore(b), 0), 0)
+    expect(total(1)).toBeLessThan(total(8) * 0.6)
+    for (const depth of [1, 8]) for (const seed of [1, 2]) {
+      const { brushes } = exploreRound([parent], [], seed, { depth })
+      expect(fantasyScore(brushes[3])).toBeLessThan(1.2)
+    }
+  })
   it('scores a rainbow scatter brush above a pencil', () => {
     const pencil = materialBrush('pencil')
     const crazy = { ...pencil, colorOn: true, hueJitter: 0.4, scatter: 2.5, count: 5, blendMode: 'linearBurn' }
