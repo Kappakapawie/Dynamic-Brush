@@ -111,3 +111,9 @@ pixel for pixel (backlog, needs reference strokes).
 - 2026-12-03: The user imported `dynamic-brush-modes.abr`: all brushes load, and Texture,
   Dual Brush and Color Dynamics switch on and off per brush as written. Still open: mode
   names per brush, stroke look vs `modes-preview.png`, angle control index.
+- 2026-12-03: User's strokes: texture shows and the first three texture brushes differ from
+  each other; the fourth (overlay on black) is solid, as in our preview. Two dual brushes
+  painted solid with clean edges (no visible break-up). The user reports the mode does
+  not seem to change between brushes; waiting for screenshots of the Texture and Dual
+  Brush panels to see which mode Photoshop shows. Even width is expected: the modes file
+  turns size pressure off so the modes are easier to compare (not said to the user up front).
