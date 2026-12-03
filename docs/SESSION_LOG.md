@@ -24,4 +24,8 @@ Newest at the top. Each entry: date, done, next, blockers, spec status.
   all texture and dual modes, fade, colour jitter, direction and initial direction work
   (direction/initial direction indices were swapped and fixed). Then calibrated the
   preview for those four modes. Next: the user's side-by-side check; M1 history tree.
+- **Then:** the user found breeding narrowed to near-copies and that single steps
+  (Motion) gave nine near-identical cards. Rebuilt as Explore (whole brushes, varied
+  every round, look-based choice, Keep toggles, Fine-tune) with steps as an advanced
+  mode (decision 0008). Awaiting the user's feel check.
 - **Spec status:** 002 in progress (export and calibration done, side-by-side check left). 001 in progress. Tickets 01, 02 and 04 done; 03 and 05-09 in progress.

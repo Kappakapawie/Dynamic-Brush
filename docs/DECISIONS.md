@@ -22,3 +22,7 @@ The brush engine is framework-free TypeScript and deterministic (same brush + se
 
 ## 0007: Export as native .abr v6.2
 The user confirmed that our `.abr` v6.2 file (sampled tips, shape dynamics, scattering, transfer, wet edges, noise, build-up) imports and paints in Photoshop, so we write `.abr` directly and drop the Photoshop-script fallback. Texture, dual brush and colour dynamics keys are added in M2 from a Photoshop reference file.
+
+## 0008: Explore whole brushes; steps become an advanced mode
+The user found that picking a card made every later round nearly identical, and that breeding one technical step at a time (e.g. Motion) gave nine near-copies. The tool's purpose is to show different designs and let the user pick. So the main screen varies the whole brush, keeps a close-to-wild spread every round (no narrowing), picks cards that look different, lets the user keep parts in plain words, and offers Fine-tune on request. The seven Photoshop steps stay as "Step by step (advanced)". Replaces the narrowing strength of 0003.
+

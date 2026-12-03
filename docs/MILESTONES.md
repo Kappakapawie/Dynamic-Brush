@@ -2,8 +2,9 @@
 
 ## M1: Breed and test brushes in the browser
 - Goals: G1, G3 (G2 groundwork: the `.abr` file spike)
-- Done when: a user can start from a material, breed through steps 1-7 (Tip, Grain,
-  Break-up, Stroke, Motion, Colour, Flow & overlap) with picks, crosses, locks, Explore
+- Done when: a user can start from a material and explore whole brushes (nine varied
+  designs every round, keep parts, fine-tune), or breed step by step (advanced: Tip,
+  Grain, Break-up, Stroke, Motion, Colour, Flow & overlap) with picks, crosses, locks,
   and word nudges; test by drawing on cards and on a big canvas (pen or mouse); watch
   the demo animation; brushes and history persist in the browser; export PNG tip and
   grain; and a first `.abr` file (tip + spacing) opens in Photoshop or the

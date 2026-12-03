@@ -14,11 +14,12 @@ imports, so they run in Node tests and in the browser alike.
 | `tip` / `grain` | Procedural texture tips and grain patterns from settings | `makeTip(brush.tip) -> Mask`, `makeGrain(brush.grain) -> Mask` (cached by settings) |
 | `stroke` | Path + brush + seed -> list of dabs (position, size, angle, roundness, flips, opacity, flow, colour, texture depth) applying spacing, Shape Dynamics, Scattering, controls (pressure, tilt, fade, direction) and Colour Dynamics | `planStroke(brush, path, seed) -> Dab[]` |
 | `raster` | Dabs -> pixels: stamps the tip, applies grain per tip or per stroke with Photoshop texture modes, dual brush, wet edges, build-up, then composites the stroke onto the canvas with opacity/flow/blend mode | `renderStroke(canvas, brush, dabs, ctx)` |
-| `evolve` | Breeding within one step: mutate, cross, locks, Explore strength, word nudges | `breed(parents, step, opts, seed) -> Brush[]` |
+| `evolve` | Breeding over one or more steps: spread of close-to-wild children, cross, keeps/locks, fine-tune, nudges, look-based selection | `breed(parents, { step, explore, fine, locks, nudge, look }, seed) -> Brush[]` |
 | `export` | PNG tip/grain; `.abr` writer (M1 spike) | `exportPng`, `writeAbr(brushes) -> Uint8Array` |
 
-The UI (`src/ui/`, Svelte 5) holds the session: current step, nine candidates, picks,
-locks, the scribble, the history tree and the saved library (IndexedDB).
+The UI (`src/ui/`, Svelte 5) holds the session: mode (Explore or Step by step), kept
+aspects, nine candidates, picks, locks, the scribble, the history and the saved library
+(IndexedDB).
 
 ## Rendering model (follows Photoshop)
 
@@ -31,8 +32,23 @@ colour and blend mode. Colour dynamics vary the colour per dab.
 
 ## Evolution model
 
-Each step owns a set of genes (settings). Breeding only changes genes of the current
-step that are not locked. One pick: mutate around it; several picks: uniform crossover
-then mutate. Mutation strength starts at the Explore level and shrinks with each round
-spent in a step; Explore resets it. Word nudges are named directions (sets of gene
-deltas) applied to all nine children.
+**Explore (the main screen).** Every card is a whole brush: breeding varies every step
+that is not kept. The player keeps parts in plain words (Shape = tip; Texture = grain +
+break-up; Motion = stroke + motion; Colour; Flow). Each round fans out from the pick:
+two close variations, three clear ones, three wild ones (`SPREAD`); it never narrows, so
+there is always a real choice. Fine-tune switches to small variations only (`FINE`).
+"Surprise me" makes all eight wild. About 3 settings change in a close card, 9 in a
+clear one, 20 in a wild one.
+
+**Look-based choice.** For each card a few candidates are made and the one that LOOKS
+most different from the cards so far is kept, judged on a tiny low-resolution rendering
+(`look`, draft tips and grain). Candidates with under half the parent's paint are
+rejected (retry up to 12 times), so no card is a near-empty stub.
+
+**Step by step (advanced).** Breeds one Photoshop step at a time with per-setting locks;
+steps loop (after Flow comes Tip again). In the Motion step, a control that would be
+invisible gets its partner setting moved so it shows (angle control on a round tip gets
+a flatter tip, and so on); the Motion demo stroke tilts the pen so tilt controls show.
+
+Several picks: uniform crossover, then variation. Word nudges are named directions
+(sets of setting changes) applied to all children, filtered to the parts being varied.
