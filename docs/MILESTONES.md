@@ -1,6 +1,29 @@
 # Milestones
 
-## M1: _TBD_
-- Goals: _TBD_
-- Done when: _TBD_
+## M1: Breed and test brushes in the browser
+- Goals: G1, G3 (G2 groundwork: the `.abr` file spike)
+- Done when: a user can start from a material, breed through steps 1-7 (Tip, Grain,
+  Break-up, Stroke, Motion, Colour, Flow & overlap) with picks, crosses, locks, Explore
+  and word nudges; test by drawing on cards and on a big canvas (pen or mouse); watch
+  the demo animation; brushes and history persist in the browser; export PNG tip and
+  grain; and a first `.abr` file (tip + spacing) opens in Photoshop or the
+  Photoshop-script fallback is chosen. Spec: `docs/specs/001-breed-and-test.md`.
+- Status: active
+
+## M2: Full Photoshop export
+- Goals: G2
+- Done when: every M1 setting exports to `.abr` (or via the Photoshop script) and a
+  standard test stroke in Photoshop matches the preview within the agreed threshold,
+  checked by the user in their Photoshop. Includes the "Include Tool Settings" check.
+- Status: planned
+
+## M3: Procreate export
+- Goals: G2
+- Done when: `.brush` / `.brushset` export passes automated checks against real
+  Procreate brushes and 3-5 volunteer testers confirm it on an iPad.
+- Status: planned
+
+## M4: Wet mixing
+- Goals: G1, G2
+- Done when: wet mix settings (Procreate) can be bred and previewed.
 - Status: planned
