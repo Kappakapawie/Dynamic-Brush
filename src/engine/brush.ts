@@ -208,7 +208,7 @@ export const MATERIALS: { id: string; name: string; genes: Partial<Brush> }[] = 
   {
     id: 'pencil', name: 'Pencil',
     genes: {
-      tipForm: 'grainy', tipHardness: 0.85, tipRoughness: 0.3, tipPorosity: 0.3, spacing: 0.08, size: 8,
+      tipForm: 'grainy', tipHardness: 0.85, tipRoughness: 0.15, tipPorosity: 0.15, tipDetail: 7, spacing: 0.08, size: 8,
       grainOn: true, grainType: 'paper', grainMode: 'height', grainDepth: 0.8, opacityControl: 'pressure', flow: 0.8,
     },
   },
