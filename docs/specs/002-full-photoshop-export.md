@@ -72,7 +72,7 @@ Every `brVr` also has **`Mnm `** (#Prc, the minimum).
 - `abr.ts` grows: write N samples, a `patt` block with any number of patterns, the
   `phry` block, and the new preset keys above. The reader learns `patt` and the new keys.
 - The breakup tip (`dualRecipe`) is cropped like the main tip and stored as a second sample.
-- Pattern pixels: `makeGrain` after `grainAdjust`? No: export the raw grain and write
+- Pattern pixels: export the raw grain (`makeGrain`, not `grainAdjust`) and write
   invert / brightness / contrast as Photoshop's own `InvT`, `textureBrightness`,
   `textureContrast`, so the user can still edit them.
 - Grain scale: our grain tile is 128 px; `textureScale` = our scale relative to that tile.
