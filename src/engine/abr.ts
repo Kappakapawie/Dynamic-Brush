@@ -1,17 +1,26 @@
 /**
- * Photoshop brush files (.abr, version 6.2). There is no public spec; the layout mirrors a
- * real Photoshop file (Krita's test data) byte for byte where we could inspect it:
- * header, `8BIMsamp` (tip bitmaps), empty `8BIMpatt`, `8BIMdesc` (brush preset
- * descriptors that reference the bitmaps by UUID).
- *
- * Known in M1: tip, size, angle, roundness, spacing, flips, shape dynamics, scattering,
- * transfer controls, wet edges, noise, build-up. Texture, colour dynamics and dual brush
- * are written as "off" until their keys are confirmed from a Photoshop export (M2).
+ * Photoshop brush files (.abr, version 6.2). There is no public spec; the layout mirrors
+ * real Photoshop files byte for byte where we could inspect them (Krita's test data and a
+ * reference brush the user exported with Texture, Dual Brush and Color Dynamics on,
+ * `tests/fixtures/ps-texture-dual-colour.abr`): header, `8BIMsamp` (tip bitmaps, the dual
+ * brush tip is its own sample), `8BIMpatt` (texture patterns), `8BIMdesc` (brush preset
+ * descriptors that reference samples and patterns by id), `8BIMphry` (preset hierarchy).
  */
 import { type Brush, n, on, s } from './brush'
 import { hashSeed } from './random'
 
-export type AbrEntry = { name: string; brush: Brush; tip: { w: number; h: number; bytes: Uint8Array } }
+
+/** 8-bit greyscale bitmap, row-major. For tips 255 = paint; for patterns 255 = white. */
+export type Bitmap = { w: number; h: number; bytes: Uint8Array }
+export type AbrEntry = {
+  name: string
+  brush: Brush
+  tip: Bitmap
+  /** Second tip, written when the brush has break-up (dual brush) on. */
+  dual?: Bitmap
+  /** Texture pattern, written when the brush has grain on. */
+  pattern?: Bitmap
+}
 
 class Writer {
   private buf = new Uint8Array(1 << 16)
@@ -86,10 +95,10 @@ export function unpackBits(data: Uint8Array, outLen: number): Uint8Array {
 export function sampleId(seed: number): string {
   const hex = (k: number) => hashSeed(seed, k).toString(16).padStart(8, '0')
   const a = hex(1), b = hex(2), c = hex(3), d = hex(4)
-  return `${a}-${b.slice(0, 4)}-${b.slice(4)}-${c.slice(0, 4)}-${c.slice(4)}${d.slice(0, 4)}`
+  return `${a}-${b.slice(0, 4)}-${b.slice(4)}-${c.slice(0, 4)}-${c.slice(4)}${d}` // 8-4-4-4-12, like Photoshop
 }
 
-function writeSample(w: Writer, id: string, tip: AbrEntry['tip']) {
+function writeSample(w: Writer, id: string, tip: Bitmap) {
   const fill = w.lengthSlot()
   w.u8(id.length)
   w.ascii(id)
@@ -119,6 +128,37 @@ function writeSample(w: Writer, id: string, tip: AbrEntry['tip']) {
   w.pad4()
 }
 
+/** One pattern entry as Photoshop writes it: RGB, three equal uncompressed channels. */
+function writePattern(w: Writer, id: string, name: string, p: Bitmap) {
+  const fill = w.lengthSlot()
+  w.u32(1) // version
+  w.u32(3) // mode RGB
+  w.u16(p.h)
+  w.u16(p.w)
+  ustr(w, name)
+  w.u8(id.length)
+  w.ascii(id)
+  w.u32(3) // VMAL version
+  const vmal = w.lengthSlot()
+  const rect = () => { w.u32(0); w.u32(0); w.u32(p.h); w.u32(p.w) }
+  rect()
+  w.u32(24) // channel slots; plus user mask and sheet mask after them
+  for (let c = 0; c < 3; c++) {
+    w.u32(1)
+    const ch = w.lengthSlot()
+    w.u32(8)
+    rect()
+    w.u16(8)
+    w.u8(0) // raw
+    w.bytes(p.bytes)
+    ch()
+  }
+  for (let c = 3; c < 26; c++) w.u32(0)
+  vmal()
+  fill()
+  w.pad4()
+}
+
 // --- descriptors -------------------------------------------------------------------------
 
 type DescValue =
@@ -137,6 +177,15 @@ const unit = (u: string, v: number): DescValue => ({ t: 'UntF', unit: u, v })
 const bool = (v: boolean): DescValue => ({ t: 'bool', v })
 const long = (v: number): DescValue => ({ t: 'long', v })
 const doub = (v: number): DescValue => ({ t: 'doub', v })
+const enm = (type: string, v: string): DescValue => ({ t: 'enum', type, v })
+
+/** Photoshop blend mode enum values (`BlnM`). Height and Overlay are seen in a Photoshop file. */
+export const BLEND_ENUM: Record<string, string> = {
+  normal: 'Nrml', multiply: 'Mltp', subtract: 'Sbtr', darken: 'Drkn', overlay: 'Ovrl',
+  colorDodge: 'CDdg', colorBurn: 'CBrn', linearBurn: 'linearBurn', hardMix: 'hardMix',
+  height: 'Hght', linearHeight: 'linearHeight',
+}
+const blend = (mode: string) => enm('BlnM', BLEND_ENUM[mode] ?? 'Nrml')
 
 function key(w: Writer, k: string) {
   if (k.length === 4) { w.u32(0); w.ascii(k) } else { w.u32(k.length); w.ascii(k) }
@@ -166,17 +215,26 @@ function writeValue(w: Writer, v: DescValue) {
   }
 }
 
-/** Photoshop control menu index (bVTy). Hypothesis from the UI order; verify in M2. */
+/** Photoshop control menu index (bVTy). Off, fade and pen pressure are confirmed in Photoshop. */
 export function controlIndex(c: string): number {
   return ({ off: 0, fade: 1, pressure: 2, tilt: 3, initialDirection: 6, direction: 7 } as Record<string, number>)[c] ?? 0
 }
 
 function brVr(control: string, fade: number, jitterPct: number): DescValue {
-  return obj('brVr', [['bVTy', long(controlIndex(control))], ['fStp', long(fade)], ['jitter', unit('#Prc', jitterPct)]])
+  return obj('brVr', [
+    ['bVTy', long(controlIndex(control))],
+    ['fStp', long(fade)],
+    ['jitter', unit('#Prc', jitterPct)],
+    ['Mnm ', unit('#Prc', 0)],
+  ])
 }
+const pct = (v: number) => Math.round(v * 100)
+
+export type PresetIds = { tip: string; dual?: string; pattern?: string; patternName?: string }
 
 /** The brushPreset descriptor for one brush, in the key order Photoshop writes. */
-export function presetDescriptor(e: AbrEntry, id: string): DescValue {
+export function presetDescriptor(e: AbrEntry, ids: PresetIds): DescValue {
+  const id = ids.tip
   const b = e.brush
   const fade = Math.round(n(b, 'fadeSteps'))
   const scatterOn = n(b, 'scatter') > 0 || n(b, 'count') > 1 || n(b, 'countJitter') > 0
@@ -196,6 +254,7 @@ export function presetDescriptor(e: AbrEntry, id: string): DescValue {
     ['useTipDynamics', bool(true)],
     ['flipX', bool(on(b, 'flipXJitter'))],
     ['flipY', bool(on(b, 'flipYJitter'))],
+    ['brushProjection', bool(false)],
     ['minimumDiameter', unit('#Prc', Math.round(n(b, 'minDiameter') * 100))],
     ['minimumRoundness', unit('#Prc', Math.round(n(b, 'minRoundness') * 100))],
     ['tiltScale', unit('#Prc', Math.round(n(b, 'tiltScale') * 100))],
@@ -212,41 +271,137 @@ export function presetDescriptor(e: AbrEntry, id: string): DescValue {
       ['countDynamics', brVr('off', fade, Math.round(n(b, 'countJitter') * 100))],
       ['scatterDynamics', brVr(s(b, 'scatterControl'), fade, Math.round(n(b, 'scatter') * 100))],
     )
+  items.push(['dualBrush', dualDescriptor(e, ids)])
+  items.push(['brushGroup', obj('brushGroup', [['useBrushGroup', bool(false)]])])
+  const texture = !!(ids.pattern && on(b, 'grainOn'))
+  items.push(['useTexture', bool(texture)])
+  if (texture)
+    items.push(
+      ['TxtC', bool(on(b, 'grainEachTip'))],
+      ['interpretation', bool(true)],
+      ['textureBlendMode', blend(s(b, 'grainMode'))],
+      ['textureDepth', unit('#Prc', pct(n(b, 'grainDepth')))],
+      ['minimumDepth', unit('#Prc', pct(n(b, 'grainMinDepth')))],
+      ['textureDepthDynamics', brVr('off', fade, pct(n(b, 'grainDepthJitter')))],
+      ['Txtr', obj('Ptrn', [['Nm  ', text(ids.patternName ?? e.name)], ['Idnt', text(ids.pattern!)]])],
+      ['textureScale', unit('#Prc', Math.round(n(b, 'grainScale') * GRAIN_TILE_PCT))],
+      ['InvT', bool(on(b, 'grainInvert'))],
+      ['protectTexture', bool(false)],
+      ['textureBrightness', long(Math.round(n(b, 'grainBrightness') * 250))],
+      ['textureContrast', long(pct(n(b, 'grainContrast')))],
+    )
   items.push(
-    ['dualBrush', obj('dualBrush', [['useDualBrush', bool(false)]])],
-    ['brushGroup', obj('brushGroup', [['useBrushGroup', bool(false)]])],
-    ['useTexture', bool(false)],
     ['usePaintDynamics', bool(true)],
-    ['prVr', brVr(s(b, 'flowControl'), fade, Math.round(n(b, 'flowJitter') * 100))],
-    ['opVr', brVr(s(b, 'opacityControl'), fade, Math.round(n(b, 'opacityJitter') * 100))],
-    ['useColorDynamics', bool(false)],
+    ['prVr', brVr(s(b, 'flowControl'), fade, pct(n(b, 'flowJitter')))],
+    ['opVr', brVr(s(b, 'opacityControl'), fade, pct(n(b, 'opacityJitter')))],
+    ['wtVr', brVr('off', fade, 0)],
+    ['mxVr', brVr('off', fade, 0)],
+  )
+  const colour = on(b, 'colorOn')
+  items.push(['useColorDynamics', bool(colour)])
+  if (colour)
+    items.push(
+      ['clVr', brVr(s(b, 'fgbgControl'), fade, pct(n(b, 'fgbgJitter')))],
+      ['H   ', unit('#Prc', Math.round(n(b, 'hueJitter') * 200))], // our 0.5 = half the hue circle = 100%
+      ['Strt', unit('#Prc', pct(n(b, 'satJitter')))],
+      ['Brgh', unit('#Prc', pct(n(b, 'briJitter')))],
+      ['purity', unit('#Prc', pct(n(b, 'purity')))],
+      ['colorDynamicsPerTip', bool(on(b, 'colorPerTip'))],
+    )
+  items.push(
     ['Wtdg', bool(on(b, 'wetEdges'))],
     ['Nose', bool(on(b, 'noise'))],
     ['Rpt ', bool(on(b, 'buildUp'))],
+    ['useBrushSize', bool(true)],
+    ['useBrushPose', bool(false)],
+    ['toolOptions', obj('PbTl', [
+      ['brushPreset', bool(true)],
+      ['flow', long(pct(n(b, 'flow')))],
+      ['Smoo', long(0)],
+      ['Md  ', blend(s(b, 'blendMode'))],
+      ['Opct', long(pct(n(b, 'opacity')))],
+      ['smoothing', bool(true)], // as in Photoshop's default; our smoothing gene only shapes previews
+      ['smoothingValue', doub(0)],
+      ['smoothingRadiusMode', bool(false)],
+      ['smoothingCatchup', bool(true)],
+      ['smoothingCatchupAtEnd', bool(false)],
+      ['smoothingZoomCompensation', bool(true)],
+      ['pressureSmoothing', bool(false)],
+      ['usePressureOverridesSize', bool(false)],
+      ['usePressureOverridesOpacity', bool(false)],
+      ['useLegacy', bool(false)],
+    ])],
   )
   return obj('brushPreset', items)
+}
+
+/** Our grain tile paints at 1.5 x its 128 px per brush pixel (raster.ts), so 100% grain scale = 150%. */
+const GRAIN_TILE_PCT = 150
+
+function dualDescriptor(e: AbrEntry, ids: PresetIds): DescValue {
+  const b = e.brush
+  if (!ids.dual || !on(b, 'dualOn')) return obj('dualBrush', [['useDualBrush', bool(false)]])
+  const fade = Math.round(n(b, 'fadeSteps'))
+  return obj('dualBrush', [
+    ['useDualBrush', bool(true)],
+    ['Flip', bool(false)],
+    ['Brsh', obj('sampledBrush', [
+      ['Dmtr', unit('#Pxl', Math.max(1, Math.round(n(b, 'size') * n(b, 'dualSize'))))],
+      ['Angl', unit('#Ang', 0)],
+      ['Rndn', unit('#Prc', 100)],
+      ['Nm  ', text(`${e.name} break-up`)],
+      ['Spcn', unit('#Prc', Math.max(1, pct(n(b, 'dualSpacing'))))],
+      ['Intr', bool(true)],
+      ['flipX', bool(false)],
+      ['flipY', bool(false)],
+      ['sampledData', text(ids.dual)],
+    ])],
+    ['BlnM', blend(s(b, 'dualMode'))],
+    ['useScatter', bool(n(b, 'dualScatter') > 0 || n(b, 'dualCount') > 1)],
+    ['Cnt ', doub(Math.round(n(b, 'dualCount')))],
+    ['bothAxes', bool(on(b, 'dualBothAxes'))],
+    ['countDynamics', brVr('off', fade, 0)],
+    ['scatterDynamics', brVr('off', fade, pct(n(b, 'dualScatter')))],
+  ])
 }
 
 export function writeAbr(entries: AbrEntry[]): Uint8Array {
   const w = new Writer()
   w.u16(6)
   w.u16(2)
-  const ids = entries.map((e, i) => sampleId(hashSeed(i, e.tip.w, e.tip.h, e.tip.bytes.length, e.name.length)))
-  // samples
+  const ids: PresetIds[] = entries.map((e, i) => {
+    const base = hashSeed(i, e.tip.w, e.tip.h, e.tip.bytes.length, e.name.length)
+    return {
+      tip: sampleId(base),
+      dual: e.dual && on(e.brush, 'dualOn') ? sampleId(base + 1) : undefined,
+      pattern: e.pattern && on(e.brush, 'grainOn') ? sampleId(base + 2) : undefined,
+      patternName: `${e.name} grain`,
+    }
+  })
   w.ascii('8BIMsamp')
   const samp = w.lengthSlot()
-  entries.forEach((e, i) => writeSample(w, ids[i], e.tip))
+  entries.forEach((e, i) => {
+    if (ids[i].dual) writeSample(w, ids[i].dual!, e.dual!)
+    writeSample(w, ids[i].tip, e.tip)
+  })
   samp()
   w.pad4()
-  // patterns (none)
   w.ascii('8BIMpatt')
-  w.u32(0)
-  // descriptors
+  const patt = w.lengthSlot()
+  entries.forEach((e, i) => { if (ids[i].pattern) writePattern(w, ids[i].pattern!, ids[i].patternName!, e.pattern!) })
+  patt()
+  w.pad4()
   w.ascii('8BIMdesc')
   const desc = w.lengthSlot()
   w.u32(16)
   writeDescriptorBody(w, 'null', [['Brsh', { t: 'VlLs', items: entries.map((e, i) => presetDescriptor(e, ids[i])) }]])
   desc()
+  w.pad4()
+  w.ascii('8BIMphry')
+  const phry = w.lengthSlot()
+  w.u32(16)
+  writeDescriptorBody(w, 'null', [['hierarchy', { t: 'VlLs', items: [] }]])
+  phry()
   w.pad4()
   return w.done()
 }
@@ -258,6 +413,8 @@ export type AbrRead = {
   subversion: number
   sections: string[]
   samples: { id: string; w: number; h: number; bytes: Uint8Array }[]
+  /** Patterns with their first channel (grey for our RGB patterns). */
+  patterns: { id: string; name: string; mode: number; w: number; h: number; bytes: Uint8Array }[]
   presets: Record<string, unknown>[]
 }
 
@@ -294,7 +451,7 @@ export function readAbr(data: Uint8Array): AbrRead {
   }
   const version = u16()
   const subversion = u16()
-  const res: AbrRead = { version, subversion, sections: [], samples: [], presets: [] }
+  const res: AbrRead = { version, subversion, sections: [], samples: [], patterns: [], presets: [] }
   while (o + 12 <= data.length) {
     const sig = str(4)
     const tag = str(4)
@@ -331,6 +488,36 @@ export function readAbr(data: Uint8Array): AbrRead {
           res.samples.push({ id, w, h, bytes })
           o = cend
           found = true
+        }
+        o = next
+      }
+    } else if (tag === 'patt') {
+      while (o < end) {
+        const pl = u32()
+        const next = o + pl + ((4 - (pl % 4)) % 4)
+        u32() // version
+        const mode = u32()
+        const h = u16(), w = u16()
+        const name = rustr()
+        const id = str(u8())
+        if (mode === 2) o += 256 * 3 + 4 // indexed colour table
+        u32() // VMAL version
+        u32() // VMAL length
+        o += 16
+        u32() // channel slots
+        if (u32() !== 0) {
+          u32() // length
+          u32()
+          o += 16
+          u16()
+          const comp = u8()
+          let bytes: Uint8Array
+          if (comp === 1) {
+            const lens = Array.from({ length: h }, u16)
+            bytes = new Uint8Array(w * h)
+            for (let y = 0; y < h; y++) { bytes.set(unpackBits(data.subarray(o, o + lens[y]), w), y * w); o += lens[y] }
+          } else bytes = data.slice(o, o + w * h)
+          res.patterns.push({ id, name, mode, w, h, bytes })
         }
         o = next
       }

@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { materialBrush } from '../src/engine/brush'
 import { packBits, readAbr, unpackBits, writeAbr } from '../src/engine/abr'
+import { abrEntry } from '../src/engine/export'
 import { toBytes } from '../src/engine/mask'
 import { croppedTip, tipRecipe } from '../src/engine/tip'
 
@@ -31,7 +33,7 @@ describe('writeAbr', () => {
 
   it('writes a version 6.2 file with samp, patt and desc sections', () => {
     expect([read.version, read.subversion]).toEqual([6, 2])
-    expect(read.sections).toEqual(['samp', 'patt', 'desc'])
+    expect(read.sections).toEqual(['samp', 'patt', 'desc', 'phry'])
     expect(file.length % 4).toBe(0)
   })
 
@@ -57,5 +59,80 @@ describe('writeAbr', () => {
     // spray scatters with count 3
     expect(read.presets[1].useScatter).toBe(true)
     expect(read.presets[1]['Cnt ']).toBe(3)
+  })
+})
+
+type Obj = Record<string, unknown>
+const ref = readAbr(new Uint8Array(readFileSync(new URL('./fixtures/ps-texture-dual-colour.abr', import.meta.url))))
+const refPreset = ref.presets[0]
+
+/** Keys in order, recursively, for comparing layout with Photoshop's own file. */
+function layout(o: Obj): unknown {
+  return Object.entries(o).filter(([k]) => k !== '_class').map(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? [k, layout(v as Obj)] : k))
+}
+
+describe('Photoshop reference brush (texture, dual brush, colour dynamics)', () => {
+  it('reads the dual tip, the pattern and the new sections', () => {
+    expect(ref.sections).toEqual(['samp', 'patt', 'desc', 'phry'])
+    expect(ref.samples).toHaveLength(2)
+    expect(ref.patterns).toHaveLength(1)
+    expect([ref.patterns[0].w, ref.patterns[0].h, ref.patterns[0].mode]).toEqual([500, 500, 3])
+    const dual = refPreset.dualBrush as Obj
+    expect(dual.useDualBrush).toBe(true)
+    expect(ref.samples.map((x) => x.id)).toContain((dual.Brsh as Obj).sampledData)
+    expect((refPreset.Txtr as Obj).Idnt).toBe(ref.patterns[0].id)
+    expect(refPreset.textureBlendMode).toBe('Hght')
+    expect(dual.BlnM).toBe('Ovrl')
+  })
+})
+
+describe('full export', () => {
+  const brush = {
+    ...materialBrush('charcoal'),
+    grainOn: true, grainMode: 'height', grainDepth: 0.17, grainScale: 0.8, grainContrast: 0.3,
+    dualOn: true, dualMode: 'overlay', dualCount: 4, dualScatter: 1.97,
+    colorOn: true, hueJitter: 0.035, satJitter: 0.07, briJitter: 0.03,
+    blendMode: 'multiply', opacity: 0.8, flow: 0.6,
+  }
+  const e = abrEntry('Full', brush)
+  const read = readAbr(writeAbr([e, entry('ink', 'Plain ink')]))
+  const p = read.presets[0]
+
+  it('has the same key layout as the Photoshop reference', () => {
+    expect(layout(p)).toEqual(layout(refPreset))
+  })
+
+  it('stores the break-up tip and the grain pattern and links them', () => {
+    expect(read.samples).toHaveLength(3) // dual + main for the first brush, main for ink
+    const dual = p.dualBrush as Obj
+    const dualSample = read.samples.find((x) => x.id === (dual.Brsh as Obj).sampledData)!
+    expect(Array.from(dualSample.bytes)).toEqual(Array.from(e.dual!.bytes))
+    expect(read.patterns).toHaveLength(1)
+    expect((p.Txtr as Obj).Idnt).toBe(read.patterns[0].id)
+    expect(Array.from(read.patterns[0].bytes)).toEqual(Array.from(e.pattern!.bytes))
+  })
+
+  it('carries the bred values', () => {
+    expect(p.textureBlendMode).toBe('Hght')
+    expect(p.textureDepth).toBe(17)
+    expect(p.textureScale).toBe(120)
+    expect(p.textureContrast).toBe(30)
+    expect((p.dualBrush as Obj).BlnM).toBe('Ovrl')
+    expect((p.dualBrush as Obj)['Cnt ']).toBe(4)
+    expect(((p.dualBrush as Obj).scatterDynamics as Obj).jitter).toBe(197)
+    expect([p['H   '], p.Strt, p.Brgh]).toEqual([7, 7, 3])
+    const tool = p.toolOptions as Obj
+    expect([tool['Md  '], tool.Opct, tool.flow]).toEqual(['Mltp', 80, 60])
+  })
+
+  it('uses 36-character ids like Photoshop', () => {
+    for (const x of [...read.samples, ...read.patterns]) expect(x.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
+  })
+
+  it('writes a brush without grain, break-up or colour with them off', () => {
+    const plain = read.presets[1]
+    expect(plain.useTexture).toBe(false)
+    expect((plain.dualBrush as Obj).useDualBrush).toBe(false)
+    expect(plain.useColorDynamics).toBe(false)
   })
 })
