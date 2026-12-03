@@ -108,3 +108,6 @@ pixel for pixel (backlog, needs reference strokes).
   in the pattern means "takes paint" as in our preview; the angle control index (6 = initial
   direction?). Our preview shows little texture for overlay, dodge, burn, hard mix and
   linear height on black paint; calibration stays in the backlog.
+- 2026-12-03: The user imported `dynamic-brush-modes.abr`: all brushes load, and Texture,
+  Dual Brush and Color Dynamics switch on and off per brush as written. Still open: mode
+  names per brush, stroke look vs `modes-preview.png`, angle control index.
