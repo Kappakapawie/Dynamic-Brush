@@ -27,5 +27,7 @@ Newest at the top. Each entry: date, done, next, blockers, spec status.
 - **Then:** the user found breeding narrowed to near-copies and that single steps
   (Motion) gave nine near-identical cards. Rebuilt as Explore (whole brushes, varied
   every round, look-based choice, Keep toggles, Fine-tune) with steps as an advanced
-  mode (decision 0008). Awaiting the user's feel check.
+  mode (decision 0008). Then: start-screen previews of every material, card labels in plain words, 16
+  procedural textures (decision 0009) and 4 new materials (bark rub, stone, crosshatch,
+  watercolour); cards in a round now differ in tip and texture, not only numbers.
 - **Spec status:** 002 in progress (export and calibration done, side-by-side check left). 001 in progress. Tickets 01, 02 and 04 done; 03 and 05-09 in progress.

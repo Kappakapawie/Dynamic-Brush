@@ -35,14 +35,14 @@ colour and blend mode. Colour dynamics vary the colour per dab.
 **Explore (the main screen).** Every card is a whole brush: breeding varies every step
 that is not kept. The player keeps parts in plain words (Shape = tip; Texture = grain +
 break-up; Motion = stroke + motion; Colour; Flow). Each round fans out from the pick:
-two close variations, three clear ones, three wild ones (`SPREAD`); it never narrows, so
+one close variation, three clear ones, four wild ones (`SPREAD`); clear cards often and wild cards always get a new tip form and texture, so the labels differ; it never narrows, so
 there is always a real choice. Fine-tune switches to small variations only (`FINE`).
 "Surprise me" makes all eight wild. About 3 settings change in a close card, 9 in a
 clear one, 20 in a wild one.
 
 **Look-based choice.** For each card a few candidates are made and the one that LOOKS
 most different from the cards so far is kept, judged on a tiny low-resolution rendering
-(`look`, draft tips and grain). Candidates with under half the parent's paint are
+(`look`, draft tips and grain). Candidates with under 60% of the parent's paint are
 rejected (retry up to 12 times), so no card is a near-empty stub.
 
 **Step by step (advanced).** Breeds one Photoshop step at a time with per-setting locks;

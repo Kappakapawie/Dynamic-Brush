@@ -26,3 +26,6 @@ The user confirmed that our `.abr` v6.2 file (sampled tips, shape dynamics, scat
 ## 0008: Explore whole brushes; steps become an advanced mode
 The user found that picking a card made every later round nearly identical, and that breeding one technical step at a time (e.g. Motion) gave nine near-copies. The tool's purpose is to show different designs and let the user pick. So the main screen varies the whole brush, keeps a close-to-wild spread every round (no narrowing), picks cards that look different, lets the user keep parts in plain words, and offers Fine-tune on request. The seven Photoshop steps stay as "Step by step (advanced)". Replaces the narrowing strength of 0003.
 
+## 0009: Procedural texture library instead of photo textures
+The user asked for richer textures (paper, cardboard, bark, stone, crosshatch...). We generate them procedurally (value noise + tileable Worley cells), 16 types, rather than shipping photo textures: no licensing, seamless tiles, any seed gives a new variant, and they export to Photoshop as patterns the same way. Photo textures stay a backlog item (start from a photo).
+
