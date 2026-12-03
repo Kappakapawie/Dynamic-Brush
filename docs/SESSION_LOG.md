@@ -20,5 +20,8 @@ Newest at the top. Each entry: date, done, next, blockers, spec status.
 - **Later the same day:** the user sent a Photoshop brush with Texture, Dual Brush and
   Color Dynamics on; spec 002 (M2) written from it and built: the `.abr` now carries
   grain (as a pattern), break-up, colour and tool options. Test file
-  `samples/dynamic-brush-modes.abr` sent to the user.
-- **Spec status:** 002 in progress (waiting for the user's Photoshop check). 001 in progress. Tickets 01, 02 and 04 done; 03 and 05-09 in progress.
+  `samples/dynamic-brush-modes.abr` sent to the user. The user checked it in Photoshop:
+  all texture and dual modes, fade, colour jitter, direction and initial direction work
+  (direction/initial direction indices were swapped and fixed). Next: calibrate the
+  preview for texture Height/Linear Height and dual Hard Mix/Linear Height; M1 history tree.
+- **Spec status:** 002 in progress (export done, preview calibration left). 001 in progress. Tickets 01, 02 and 04 done; 03 and 05-09 in progress.

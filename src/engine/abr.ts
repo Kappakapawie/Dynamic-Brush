@@ -217,7 +217,7 @@ function writeValue(w: Writer, v: DescValue) {
 
 /**
  * Photoshop control menu index (bVTy). Off, fade, pen pressure and direction (6) are
- * confirmed in Photoshop; initial direction (7) follows from it (spec 002 comments).
+ * confirmed in Photoshop; so is initial direction (7).
  */
 export function controlIndex(c: string): number {
   return ({ off: 0, fade: 1, pressure: 2, tilt: 3, direction: 6, initialDirection: 7 } as Record<string, number>)[c] ?? 0

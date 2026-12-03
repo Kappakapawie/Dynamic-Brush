@@ -134,3 +134,8 @@ pixel for pixel (backlog, needs reference strokes).
   tapering drop-like stroke; colour jitter varies hue, saturation and brightness per dab.
   Both work. Waiting: the regenerated modes file's "DB Angle initial direction" should now
   show Initial Direction.
+- 2026-12-03: User painted both angle brushes from the regenerated file. "Initial direction"
+  (7) paints like a calligraphy pen: the flat tip keeps the angle of the first movement,
+  so width swells and thins with direction. "Direction" (6) keeps a constant thin line
+  that turns with the path (spikes at sharp zigzag turns). Both as intended: control map
+  confirmed. Export side of M2 is done; left: preview calibration for four modes (backlog).
