@@ -20,6 +20,8 @@
     candidates: Brush[]; tags: (string | null)[]; gen: number
     /** ♥ aspects active in this round. */
     heart?: string[]
+    /** "Work on" aspects active in this round. */
+    work?: string[]
   }
   type Saved = { id: string; name: string; brush: Brush; stepIdx: number; savedAt: number }
 
@@ -31,6 +33,8 @@
   let mode = $state<Mode>('explore')
   /** Aspects kept while exploring (ASPECTS ids). */
   let kept = $state<string[]>([])
+  /** Aspects every card must change ("Work on"); never also kept. */
+  let work = $state<string[]>([])
   let fine = $state(false)
   let stepIdx = $state(0)
   let rounds = $state(0)
@@ -72,7 +76,7 @@
   const bg = $derived(hexToRgb(bgHex))
   const sceneStep = $derived<StepId>(mode === 'steps' ? step.id : 'tip')
   const scene = $derived({ fg, bg, paper: hexToRgb(paperHex), plain, step: sceneStep, scribble })
-  const varySteps = $derived<StepId[]>(mode === 'explore' ? stepsToVary(kept) : [step.id])
+  const varySteps = $derived<StepId[]>(mode === 'explore' ? (work.length ? ASPECTS.filter((a) => work.includes(a.id)).flatMap((a) => a.steps) : stepsToVary(kept)) : [step.id])
   const nudges = $derived(nudgesFor(varySteps))
   const stepGenes = $derived(genesOf(step.id))
   const lastRender = $derived(renderMs.length === 9 ? Math.round(renderMs.reduce((a, b) => a + b, 0)) : null)
@@ -93,6 +97,7 @@
       mode, stepIdx, rounds, kept: [...kept], fine,
       candidates: $state.snapshot(kids) as Brush[], tags: [...kidTags], gen,
       heart: hearted ? [...heart] : undefined,
+      work: work.length ? [...work] : undefined,
     }
     nodes = [...nodes.slice(-399), snap]
     currentId = id
@@ -112,6 +117,7 @@
     gen = n.gen
     hearted = !!n.heart
     heart = n.heart ? [...n.heart] : []
+    work = n.work ? [...n.work] : []
     selected = []
     renderMs = []
     currentId = id
@@ -127,6 +133,7 @@
     locks = []
     mode = 'explore'
     kept = []
+    work = []
     fine = false
     heart = []
     hearted = false
@@ -151,7 +158,7 @@
     const seed = hashSeed(gen, 77)
     if (mode === 'explore' && !fine && !opts.explore) {
       // the usual Explore round: every card is its own experiment
-      const round = exploreRound(parents, kept, seed, { look: lookFor(sceneStep), nudge: opts.nudge, depth: depthOf(currentId) + 1, heart: hearted ? heart : [], lively })
+      const round = exploreRound(parents, kept, seed, { look: lookFor(sceneStep), nudge: opts.nudge, depth: depthOf(currentId) + 1, heart: hearted ? heart : [], lively, work })
       setGeneration(round.brushes, round.tags)
       return
     }
@@ -224,14 +231,20 @@
     } else {
         mode = 'explore'
       rounds = 0
-      const round = exploreRound([candidates[0]], kept, hashSeed(gen, 55), { look: lookFor('tip'), depth: depthOf(currentId) + 1, heart: hearted ? heart : [], lively })
+      const round = exploreRound([candidates[0]], kept, hashSeed(gen, 55), { look: lookFor('tip'), depth: depthOf(currentId) + 1, heart: hearted ? heart : [], lively, work })
       setGeneration(round.brushes, round.tags)
     }
   }
 
   function toggleKeep(id: string) {
     const next = kept.includes(id) ? kept.filter((x) => x !== id) : [...kept, id]
-    if (stepsToVary(next).length > 0) kept = next
+    if (stepsToVary(next).length > 0) { kept = next; work = work.filter((x) => x !== id) }
+  }
+
+  /** Work on: every card changes this part strongly (and it is no longer kept). */
+  function toggleWork(id: string) {
+    work = work.includes(id) ? work.filter((x) => x !== id) : [...work, id]
+    kept = kept.filter((x) => x !== id)
   }
 
   function toggleLock(id: string) {
@@ -279,6 +292,7 @@
       lively = sess.lively !== false
       mode = (sess.mode as Mode) ?? 'explore'
       kept = (sess.kept as string[]) ?? []
+      work = (sess.work as string[]) ?? []
       fine = !!sess.fine
       nodes = (sess.nodes as Snap[]) ?? []
       currentId = (sess.currentId as number) ?? nodes.at(-1)?.id ?? null
@@ -289,7 +303,7 @@
 
   let saveTimer = 0
   $effect(() => {
-    const snap = $state.snapshot({ mode, kept, fine, tags, heart, hearted, lively, stepIdx, rounds, gen, candidates, visited, locks, fgHex, bgHex, paperHex, plain, simulate, scribble, nodes, currentId })
+    const snap = $state.snapshot({ mode, kept, work, fine, tags, heart, hearted, lively, stepIdx, rounds, gen, candidates, visited, locks, fgHex, bgHex, paperHex, plain, simulate, scribble, nodes, currentId })
     if (!loaded || !started) return
     clearTimeout(saveTimer)
     saveTimer = window.setTimeout(() => set('session', snap), 400)
@@ -426,6 +440,14 @@
           </button>
         {/each}
       </div>
+      <div class="keeps" aria-label="Work on">
+        <span class="muted">Work on:</span>
+        {#each ASPECTS as a (a.id)}
+          <button class="chip work" class:working={work.includes(a.id)} onclick={() => toggleWork(a.id)} title={work.includes(a.id) ? `Every card changes ${a.label}; tap to stop` : `Make every card change ${a.label}, keep the rest`}>
+            {work.includes(a.id) ? '✎' : ''} {a.label}
+          </button>
+        {/each}
+      </div>
       {#if hearted}
         <div class="heartline" aria-label="Special">
           <span class="heart">♥</span>
@@ -522,6 +544,7 @@
   .keeps { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 6px; font-size: 13px; }
   .heartline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 6px; font-size: 13px; }
   .heartline .heart { color: #ff6b81; font-size: 16px; }
+  .chip.working { background: transparent; color: var(--accent); border-color: var(--accent); border-style: dashed; }
   .chip.kept { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   button.scribbling { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   button.on { border-color: var(--accent); color: var(--accent); }

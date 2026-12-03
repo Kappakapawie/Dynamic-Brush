@@ -37,3 +37,6 @@ The user's best rounds came from keeping some parts (Colour + Flow above all) an
 
 ## 0012: Cards run from realistic (left) to fantasy (right)
 The user asked for the nine brushes to flow from realistic on the left to fantasy and crazy on the right, where realistic means "like real art tools", in three columns, keeping the per-card experiments and ♥. Cards are bred leaning realistic or fantasy and then placed by a fantasy score, so the columns hold even when an experiment can only change a few settings.
+
+## 0013: Craziness ramps up; "Work on" forces change
+The user found round 2 already too extreme. The fantasy and middle columns now ramp up over eight rounds while the left column stays realistic. The user also asked for the opposite of Keep: "Work on" makes every card change the chosen parts and keeps the rest.

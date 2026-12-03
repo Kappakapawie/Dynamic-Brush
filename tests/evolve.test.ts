@@ -166,6 +166,24 @@ describe('Explore rounds (every card its own experiment)', () => {
   })
 })
 
+describe('Work on', () => {
+  const genesOfAspects = (ids: string[]) => ASPECTS.filter((a) => ids.includes(a.id)).flatMap((a) => a.steps).flatMap((st) => genesOf(st))
+  it('changes the worked-on part on every card and nothing else', () => {
+    const { brushes, tags } = exploreRound([parent], [], 12, { depth: 5, work: ['shape'] })
+    const others = genesOfAspects(['texture', 'motion', 'colour', 'flow'])
+    brushes.slice(1).forEach((b, i) => {
+      for (const g of others) expect(b[g.id], `${tags[i + 1]}: ${g.id}`).toEqual(parent[g.id])
+      expect(distance(b, parent, genesOf('tip'))).toBeGreaterThan(0)
+    })
+    expect(new Set(brushes.map((b) => b.tipForm)).size).toBeGreaterThanOrEqual(3)
+    expect(tags.filter((t) => t === 'New shape').length).toBe(7)
+  })
+  it('never works on a kept part', () => {
+    const { brushes } = exploreRound([parent], ['shape'], 13, { depth: 5, work: ['shape', 'texture'] })
+    for (const b of brushes) for (const g of genesOf('tip')) expect(b[g.id]).toEqual(parent[g.id])
+  })
+})
+
 describe('realistic (left) to fantasy (right)', () => {
   const col = (i: number) => i % 3
   it('places cards so every left card is more realistic than every right card', () => {

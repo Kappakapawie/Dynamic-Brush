@@ -466,6 +466,8 @@ export type ExploreOptions = {
   heart?: readonly string[]
   /** Prefer lively cards (default on). */
   lively?: boolean
+  /** "Work on": aspects every card must change, strongly; everything else stays as your brush. */
+  work?: readonly string[]
 }
 
 /**
@@ -485,6 +487,18 @@ export function exploreRound(parents: Brush[], kept: readonly string[], seed: nu
   if (allFree.length === 0) return { brushes: [{ ...parents[0] }], tags: [null] }
   const plan: PlanSlot[] = []
   const tags: string[] = []
+  // Work on: every card changes the chosen parts (a new character in each), nothing else
+  const work = (opts.work ?? []).filter((a) => !kept.includes(a) && !heart.includes(a))
+  const workGenes = aspectGenes(work).filter((g) => !GENE_BY_ID[g].fixed)
+  if (workGenes.length) {
+    const label = 'New ' + ASPECTS.filter((a) => work.includes(a.id)).map((a) => a.label.toLowerCase()).join(' + ')
+    plan.push({ steps: [], genes: workGenes, strength: 0.4 }); tags.push(`Slightly ${label.toLowerCase()}`)
+    while (plan.length < 8) { plan.push({ steps: [], genes: workGenes, strength: WILD, spice: (opts.depth ?? WILD_ROUNDS) < WILD_ROUNDS }); tags.push(label) }
+    const heat = Math.min(1, (opts.depth ?? RAMP_ROUNDS) / RAMP_ROUNDS)
+    MOODS.forEach((m, k) => { plan[k].mood = m; plan[k].heat = heat })
+    const brushes = breed(parents, { step: [...new Set(workGenes.map((g) => GENE_BY_ID[g].step))], plan, look: opts.look, nudge: opts.nudge, lively: opts.lively ?? true }, seed)
+    return placeByFantasy(brushes, [null, ...tags])
+  }
   const wild = (tag: string) => { plan.push({ steps: [], genes: free.length ? free : allFree, strength: WILD, spice: true }); tags.push(tag) }
   if ((opts.depth ?? WILD_ROUNDS) < WILD_ROUNDS && heart.length === 0) {
     while (plan.length < 8) wild('All new')
