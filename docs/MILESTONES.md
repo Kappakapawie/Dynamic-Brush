@@ -17,8 +17,9 @@
   standard test stroke in Photoshop matches the preview within the agreed threshold,
   checked by the user in their Photoshop. Includes the "Include Tool Settings" check.
   Spec: `docs/specs/002-full-photoshop-export.md`.
-- Status: active. Progress (2026-12-03): every setting is written; waiting for the
-  user's import of the modes test file.
+- Status: active. Progress (2026-12-03): every setting is written and confirmed in
+  Photoshop (modes, texture, dual, colour, fade, direction). Left: confirm initial
+  direction (index 7) and match the preview to Photoshop for four modes (backlog).
 
 ## M3: Procreate export
 - Goals: G2

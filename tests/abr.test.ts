@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { materialBrush } from '../src/engine/brush'
-import { packBits, readAbr, unpackBits, writeAbr } from '../src/engine/abr'
+import { controlIndex, packBits, readAbr, unpackBits, writeAbr } from '../src/engine/abr'
 import { abrEntry } from '../src/engine/export'
 import { toBytes } from '../src/engine/mask'
 import { croppedTip, tipRecipe } from '../src/engine/tip'
@@ -134,5 +134,13 @@ describe('full export', () => {
     expect(plain.useTexture).toBe(false)
     expect((plain.dualBrush as Obj).useDualBrush).toBe(false)
     expect(plain.useColorDynamics).toBe(false)
+  })
+})
+
+describe('control index (bVTy)', () => {
+  it('uses the values Photoshop showed for our test brushes', () => {
+    // pressure: size/opacity pen test; 6: "DB Angle initial direction" (written as 6) showed Direction
+    expect([controlIndex('off'), controlIndex('fade'), controlIndex('pressure'), controlIndex('direction')]).toEqual([0, 1, 2, 6])
+    expect(controlIndex('initialDirection')).toBe(7)
   })
 })

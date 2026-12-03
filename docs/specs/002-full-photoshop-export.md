@@ -128,3 +128,9 @@ pixel for pixel (backlog, needs reference strokes).
   linear burn; solid in both for overlay, colour dodge, colour burn; hard mix and linear
   height are solid in Photoshop, broken in ours. Still open: angle control index, colour
   jitter and fade/tilt strokes.
+- 2026-12-03: "DB Angle initial direction" (written with bVTy 6) shows Control: Direction
+  in Photoshop, so 6 = Direction and initial direction is most likely 7; the map is
+  swapped (so the user's reference brush used Direction for angle). Fade paints a
+  tapering drop-like stroke; colour jitter varies hue, saturation and brightness per dab.
+  Both work. Waiting: the regenerated modes file's "DB Angle initial direction" should now
+  show Initial Direction.
