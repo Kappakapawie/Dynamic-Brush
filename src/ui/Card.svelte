@@ -22,9 +22,11 @@
     ontoggle: () => void
     onscribble: (p: Path) => void
     onexpand: () => void
+    /** ♥: "I really like this one, find what is special about it". */
+    onheart?: () => void
     onrendered?: (ms: number) => void
   }
-  let { brush, seed, scene, index, tag, current = false, selected = false, simulate, playToken = 0, onpick, ontoggle, onscribble, onexpand, onrendered }: Props = $props()
+  let { brush, seed, scene, index, tag, current = false, selected = false, simulate, playToken = 0, onpick, ontoggle, onscribble, onexpand, onheart, onrendered }: Props = $props()
 
   let el: HTMLCanvasElement
   let wrap: HTMLDivElement
@@ -64,6 +66,7 @@
   })
 
   // demo animation ------------------------------------------------------------------
+  $effect(() => () => { if (raf) cancelAnimationFrame(raf) })
   function play() {
     stopDemo()
     const player = demoPlayer(brush, seed, opts())
@@ -185,6 +188,7 @@
   {#if current}<span class="badge">Your brush</span>{:else if tag}<span class="badge tag">{tag}</span>{/if}
   <span class="label">{describe(brush)}</span>
   <div class="tools">
+    {#if onheart}<button class="icon heart" title="I love this one: find what makes it special and explore around that" aria-label="Heart" onclick={onheart}>♥</button>{/if}
     <button class="icon" title="Play the demo" aria-label="Play demo" onclick={play}>▶</button>
     <button class="icon" class:on={selected} title="Add to cross (pick 2-3, then Cross)" aria-label="Select for crossing" onclick={ontoggle}>＋</button>
     <button class="icon" title="Open on the big canvas" aria-label="Open big canvas" onclick={onexpand}>⤢</button>
@@ -208,6 +212,7 @@
     position: absolute; left: 8px; top: 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
     padding: 2px 8px; border-radius: 99px; background: var(--accent); color: var(--on-accent); pointer-events: none;
   }
+  .icon.heart:hover { color: #ff6b81; }
   .badge.tag { background: rgba(20, 19, 24, 0.62); color: #f3f0ea; font-weight: 500; }
   .label {
     position: absolute; left: 8px; bottom: 6px; max-width: calc(100% - 16px); font-size: 11px; line-height: 1.3;

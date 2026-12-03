@@ -31,3 +31,6 @@ The user asked for richer textures (paper, cardboard, bark, stone, crosshatch...
 
 ## 0010: Focused Explore rounds and a history tree
 The user noticed that keeping some parts (shape, texture or motion) and varying the rest gave the most interesting choices, and asked to always be able to go back to any earlier pick. So each Explore round now mixes one close card, cards that change exactly one part (tagged on the card), and wild cards; and linear Back is replaced by a branching history tree of snapshots, where choosing from an old snapshot opens a new branch.
+
+## 0011: Every card is its own experiment; ♥ finds what is special
+The user's best rounds came from keeping some parts (Colour + Flow above all) and varying the rest, and they wanted the first rounds to vary a lot and a way to say "more of what makes this one special". So the first three rounds are all wild; later rounds give each card its own keep rule with partner pairings (tagged), prefer lively-looking cards, and ♥ finds the special aspects by ablation and keeps them while the rest explores. Test sheet judged by the user ("gave me the aha"). The plain test strips stay; the colourful underpainting was not better. Replaces the one-part-per-card rounds of 0010; the history tree of 0010 stays.

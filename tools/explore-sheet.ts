@@ -4,7 +4,7 @@
 import { writeFileSync } from 'node:fs'
 import { deflateSync } from 'node:zlib'
 import { type Brush, describe, GENE_BY_ID, genesOf, materialBrush, type StepId } from '../src/engine/brush'
-import { ALL_STEPS, ASPECTS, breed, exploreRound, TAG_LABELS } from '../src/engine/evolve'
+import { ALL_STEPS, ASPECTS, breed, exploreRound } from '../src/engine/evolve'
 import { type Canvas, makeCanvas, type RGB, StrokeBuffer } from '../src/engine/raster'
 import { rng } from '../src/engine/random'
 import { planScene, renderScene, type SceneOptions } from '../src/ui/scene'
@@ -162,8 +162,8 @@ function special(card: Brush, parent: Brush): { aspect: Aspect; score: number }[
 
 // ---- current round, for comparison ----
 function currentRound(parent: Brush, kept: Aspect[], seed: number): Card[] {
-  const { brushes, tags } = exploreRound([parent], kept, seed, { look: lookPlain })
-  return brushes.map((b, i) => ({ b, tag: i === 0 ? 'Your brush' : TAG_LABELS[tags[i]!] }))
+  const { brushes, tags } = exploreRound([parent], kept, seed, { look: lookPlain, depth: 5 })
+  return brushes.map((b, i) => ({ b, tag: i === 0 ? 'Your brush' : tags[i]! }))
 }
 
 // ---- PNG + HTML ----

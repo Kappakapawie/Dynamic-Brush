@@ -7,7 +7,8 @@ export const hexToRgb = (hex: string): RGB => {
 }
 
 /** Draw an engine canvas into an HTML canvas (sizes must match). */
-export function blit(el: HTMLCanvasElement, c: Canvas) {
+export function blit(el: HTMLCanvasElement | null | undefined, c: Canvas) {
+  if (!el) return // the card went away (a new round) while a frame was pending
   if (el.width !== c.w || el.height !== c.h) { el.width = c.w; el.height = c.h }
   const ctx = el.getContext('2d')!
   const img = ctx.createImageData(c.w, c.h)

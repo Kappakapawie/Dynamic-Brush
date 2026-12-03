@@ -49,9 +49,17 @@ export type BreedOptions = {
    * cards are chosen to LOOK different, not just to have different numbers.
    */
   look?: (b: Brush) => ArrayLike<number>
-  /** Per card: which steps it varies and how strongly (overrides `step` and the spread). */
-  plan?: { steps: StepId[]; strength: number }[]
+  /**
+   * Per card: which steps (or exactly which genes) it varies and how strongly (overrides
+   * `step` and the spread). `spice` also switches colour and mixing on and off at random;
+   * `enable` switches settings on so the change shows.
+   */
+  plan?: PlanSlot[]
+  /** Prefer candidates that look lively (layering, colour variety), not only different. */
+  lively?: boolean
 }
+
+export type PlanSlot = { steps: StepId[]; strength: number; genes?: string[]; spice?: boolean; enable?: string[] }
 
 /**
  * Settings that make a motion control visible at all: a control on angle or roundness does
@@ -189,7 +197,7 @@ function child(parents: Brush[], genes: Gene[], strength: number, nudge: (typeof
   if (nudge) {
     for (const [id, dv] of Object.entries(nudge.deltas)) {
       const g = GENE_BY_ID[id]
-      if (!g || !steps.includes(g.step) || locks.has(id)) continue
+      if (!g || !genes.some((x) => x.id === id) || locks.has(id)) continue
       if (typeof dv === 'boolean') c[id] = dv
       else c[id] = clampGene(g, (c[id] as number) + dv * (g.kind === 'num' ? (g.max! - g.min!) * 0.5 : 1) * (0.5 + r.next()))
     }
@@ -210,8 +218,7 @@ function child(parents: Brush[], genes: Gene[], strength: number, nudge: (typeof
   // a partner may move when only Motion is bred (advanced), or when its own step is varied too (never a kept part)
   if (steps.includes('motion'))
     for (const [id, p] of Object.entries(PARTNERS)) {
-      const own = GENE_BY_ID[p.gene].step
-      if (c[id] !== 'off' && c[id] !== parents[0][id] && !locks.has(p.gene) && (steps.length === 1 || steps.includes(own))) p.fix(c, r)
+      if (c[id] !== 'off' && c[id] !== parents[0][id] && !locks.has(p.gene) && (steps.length === 1 || genes.some((g) => g.id === p.gene))) p.fix(c, r)
     }
   return c
 }
@@ -241,8 +248,10 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
   const minInk = looks ? Math.max(inkOf(looks[0]) * 0.6, MIN_INK) : 0
   for (let k = 1; k < count; k++) {
     const slot = opts.plan?.[k - 1]
-    const slotSteps = slot ? slot.steps : steps
-    const slotGenes = slot ? slot.steps.flatMap((st) => genesOf(st)).filter((g) => !locks.has(g.id)) : genes
+    const slotGenes = slot
+      ? (slot.genes ? slot.genes.map((id) => GENE_BY_ID[id]) : slot.steps.flatMap((st) => genesOf(st))).filter((g) => !locks.has(g.id) && !g.fixed)
+      : genes
+    const slotSteps = slot ? (slot.genes ? [...new Set(slotGenes.map((g) => g.step))] : slot.steps) : steps
     const strength = slot ? slot.strength : opts.explore ? WILD : (opts.fine ? FINE : SPREAD)[(k - 1) % SPREAD.length]
     let best: Brush | null = null
     let bestLook: ArrayLike<number> | undefined
@@ -250,9 +259,12 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
     // a few tries per card; with a look, keep trying (up to 12) while every try is too faint
     for (let tries = 0; tries < 3 || (looks && bestD < 0 && tries < 12); tries++) {
       const c = child(parents, slotGenes, strength, nudge, slotSteps, locks, r)
-      if (slot) for (const id of ENABLERS[slotSteps.length === 1 ? slotSteps[0] : ''] ?? []) if (!locks.has(id)) c[id] = true
+      if (slot && !slot.genes) for (const id of ENABLERS[slotSteps.length === 1 ? slotSteps[0] : ''] ?? []) if (!locks.has(id)) c[id] = true
+      if (slot?.spice) spice(c, slotGenes, r)
+      for (const id of slot?.enable ?? []) if (slotGenes.some((g) => g.id === id)) c[id] = true
       const cLook = opts.look?.(c)
       let d = Math.min(...out.map((o, j) => (looks && cLook ? pixelDistance(looks[j], cLook) : distance(o, c, slotGenes))))
+      if (opts.lively && cLook) d += liveliness(cLook) * LIVELY_WEIGHT
       if (cLook && inkOf(cLook) < minInk) d = -0.5 // only if every try is this faint
       if (d > bestD) { best = c; bestD = d; bestLook = cLook }
     }
@@ -280,34 +292,152 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
 /** Switches a one-step focus turns on, so the card actually shows that part. */
 const ENABLERS: Record<string, string[]> = { colour: ['colorOn'] }
 
-/** What a card in an Explore round shows, in plain words. */
-export type ExploreTag = 'close' | 'shape' | 'texture' | 'motion' | 'colour' | 'flow' | 'wild'
-export const TAG_LABELS: Record<ExploreTag, string> = {
-  close: 'A little different', shape: 'New shape', texture: 'New texture', motion: 'New motion',
-  colour: 'New colour', flow: 'New flow', wild: 'Something new',
+/**
+ * Wild first rounds: colour and mixing switch on and off at random, so the first rounds
+ * show the whole range (spec 003). Only genes the card may vary are touched.
+ */
+function spice(c: Brush, genes: Gene[], r: Rng) {
+  const may = (id: string) => genes.some((g) => g.id === id)
+  if (may('colorOn') && r.next() < 0.5) {
+    c.colorOn = true
+    if (may('hueJitter')) c.hueJitter = r.next() * 0.12
+    if (may('briJitter')) c.briJitter = r.next() * 0.35
+    if (may('fgbgJitter')) c.fgbgJitter = r.next() * 0.7
+  }
+  if (may('wetEdges') && r.next() < 0.4) c.wetEdges = true
+  if (may('opacity') && r.next() < 0.5) c.opacity = 0.35 + r.next() * 0.5
+  if (may('blendMode') && r.next() < 0.4) c.blendMode = r.pick(['multiply', 'darken', 'linearBurn', 'colorBurn'])
+}
+
+/** How lively a tiny look is: colour variety and layered mid-tones, scaled by coverage so thin strokes don't win. */
+export function liveliness(look: ArrayLike<number>): number {
+  const pr = look[0], pg = look[1], pb = look[2]
+  let n = 0, maxT = 0
+  const s = [0, 0, 0], s2 = [0, 0, 0]
+  const tones: number[] = []
+  for (let i = 0; i < look.length; i += 3) {
+    const t = Math.abs(look[i] - pr) + Math.abs(look[i + 1] - pg) + Math.abs(look[i + 2] - pb)
+    if (t < 0.06) continue
+    n++
+    tones.push(t)
+    if (t > maxT) maxT = t
+    for (let k = 0; k < 3; k++) { s[k] += look[i + k]; s2[k] += look[i + k] ** 2 }
+  }
+  if (n < 20) return 0
+  const mid = tones.filter((t) => t < maxT * 0.7).length / n
+  const sd = [0, 1, 2].reduce((a, k) => a + Math.sqrt(Math.max(0, s2[k] / n - (s[k] / n) ** 2)), 0) / 3
+  const coverage = Math.min(1, n / (look.length / 3) / 0.2)
+  return (sd * 2 + mid * 0.6) * coverage
+}
+const LIVELY_WEIGHT = 0.08
+
+/** The parts a card can keep, plus "style": colour and flow together (one palette and mixing). */
+export type Anchor = 'style' | 'colour' | 'shape' | 'texture' | 'motion' | 'flow'
+const ANCHOR_ASPECTS: Record<Anchor, string[]> = { style: ['colour', 'flow'], colour: ['colour'], shape: ['shape'], texture: ['texture'], motion: ['motion'], flow: ['flow'] }
+const ANCHOR_LABEL: Record<Anchor, string> = { style: 'colours & mixing', colour: 'colour', shape: 'shape', texture: 'texture', motion: 'motion', flow: 'flow' }
+
+/**
+ * A card that keeps one part mostly changes the parts that bring it to life (spec 003,
+ * tuned on the test sheet). Entries are step ids (all their genes) or single gene ids.
+ */
+export const PARTNER_TABLE: Record<Anchor, string[]> = {
+  style: ['tip', 'grain', 'breakup', 'stroke'],
+  colour: ['flow', 'grainMode', 'grainDepth', 'dualMode'],
+  shape: ['grain', 'breakup', 'stroke', 'motion'],
+  texture: ['tip', 'grainMode', 'grainDepth', 'grainScale'],
+  motion: ['colour', 'scatter', 'count', 'scatterControl', 'fgbgControl'],
+  flow: ['colour', 'tip'],
+}
+
+/** Rounds from a material that are all wild, before per-card experiments start. */
+export const WILD_ROUNDS = 3
+
+const STEP_SET = new Set<string>(['tip', 'grain', 'breakup', 'stroke', 'motion', 'colour', 'flow'])
+const genesIn = (list: string[]) => list.flatMap((x) => (STEP_SET.has(x) ? genesOf(x as StepId).map((g) => g.id) : [x]))
+const aspectGenes = (ids: readonly string[]) => ASPECTS.filter((a) => ids.includes(a.id)).flatMap((a) => a.steps).flatMap((st) => genesOf(st)).map((g) => g.id)
+
+/** What a card changes, in plain words, from the genes it actually varies. */
+function says(vary: string[]): string {
+  const words: string[] = []
+  for (const a of ASPECTS) {
+    const all = a.steps.flatMap((st) => genesOf(st)).map((g) => g.id)
+    const own = vary.filter((g) => all.includes(g))
+    if (!own.length) continue
+    if (a.id === 'flow') words.push('mixing')
+    else if (a.id === 'texture' && own.length <= 4) words.push('texture mode')
+    else if (a.id === 'motion' && own.length < all.length / 2) words.push('scatter')
+    else words.push(a.label.toLowerCase())
+  }
+  return 'new ' + words.join(' + ')
+}
+
+export type ExploreOptions = {
+  look?: BreedOptions['look']
+  nudge?: string
+  /** How many rounds since the material (the depth in the history tree); the first ones are all wild. */
+  depth?: number
+  /** Aspects found special in a ♥ card: kept on every card except the close one. */
+  heart?: readonly string[]
+  /** Prefer lively cards (default on). */
+  lively?: boolean
 }
 
 /**
- * One Explore round. The app plays with the locks itself: most cards keep your brush and
- * change one part (a new texture, new motion, a new tip shape...), so each card answers
- * "what if this part were different?"; one card is a small step and the rest are wild.
- * Parts the user keeps are never changed. Returns the nine brushes and a tag per card
- * (null for card 0, your brush).
+ * One Explore round, where every card is its own experiment (spec 003). The first
+ * WILD_ROUNDS rounds are all wild. After that: one close card, then cards that each keep
+ * one part of your brush and change its partners (the tag says which), then wild cards.
+ * Parts the user keeps never change; ♥ parts change only on the close card.
+ * Returns the nine brushes and a tag per card (null for card 0, your brush).
  */
-export function exploreRound(parents: Brush[], kept: readonly string[], seed: number, opts: { look?: BreedOptions['look']; nudge?: string } = {}): { brushes: Brush[]; tags: (ExploreTag | null)[] } {
-  const free = ASPECTS.filter((a) => !kept.includes(a.id))
-  if (free.length === 0) return { brushes: [{ ...parents[0] }], tags: [null] }
-  // texture and shape change a brush the most, so they get a second card when there is room
-  const order = ['texture', 'shape', 'motion', 'colour', 'flow', 'texture', 'shape']
-  const focused = order.map((id) => free.find((a) => a.id === id)).filter((a): a is (typeof free)[number] => !!a)
-  const plan: { steps: StepId[]; strength: number }[] = []
-  const tags: ExploreTag[] = []
-  const all = free.flatMap((a) => a.steps)
-  plan.push({ steps: all, strength: 0.25 }); tags.push('close')
-  for (const a of focused.slice(0, Math.min(focused.length, 5))) { plan.push({ steps: a.steps, strength: WILD }); tags.push(a.id as ExploreTag) }
-  while (plan.length < 8) { plan.push({ steps: all, strength: WILD }); tags.push('wild') }
-  const brushes = breed(parents, { step: all, plan, look: opts.look, nudge: opts.nudge }, seed)
-  return { brushes, tags: [null, ...tags] } // card 0 is your brush
+export function exploreRound(parents: Brush[], kept: readonly string[], seed: number, opts: ExploreOptions = {}): { brushes: Brush[]; tags: (string | null)[] } {
+  const r = rng(seed ^ 0x5bd1e995)
+  const heart = (opts.heart ?? []).filter((a) => !kept.includes(a))
+  const userFixed = new Set(aspectGenes(kept))
+  const fixed = new Set(aspectGenes([...kept, ...heart]))
+  const allFree = ALL_STEPS.flatMap((st) => genesOf(st)).map((g) => g.id).filter((g) => !userFixed.has(g))
+  const free = allFree.filter((g) => !fixed.has(g))
+  if (allFree.length === 0) return { brushes: [{ ...parents[0] }], tags: [null] }
+  const plan: PlanSlot[] = []
+  const tags: string[] = []
+  const wild = (tag: string) => { plan.push({ steps: [], genes: free.length ? free : allFree, strength: WILD, spice: true }); tags.push(tag) }
+  if ((opts.depth ?? WILD_ROUNDS) < WILD_ROUNDS && heart.length === 0) {
+    while (plan.length < 8) wild('All new')
+  } else {
+    plan.push({ steps: [], genes: heart.length ? allFree : free.length ? free : allFree, strength: 0.25 })
+    tags.push(heart.length ? 'Closer to ♥' : 'A little different')
+    // per-card experiments; "style" (colour + flow) first, it gave the user's favourite rounds
+    const rest: Anchor[] = (['colour', 'shape', 'texture', 'motion', 'flow'] as Anchor[]).sort(() => r.next() - 0.5)
+    for (const a of ['style', ...rest] as Anchor[]) {
+      if (plan.length >= 6) break
+      const vary = genesIn(PARTNER_TABLE[a]).filter((g) => !fixed.has(g) && !GENE_BY_ID[g].fixed)
+      // a card whose anchor is entirely free still keeps it; skip if nothing would change
+      if (vary.length === 0) continue
+      const enable = vary.includes('colorOn') && a !== 'style' && a !== 'colour' ? ['colorOn'] : []
+      plan.push({ steps: [], genes: vary, strength: WILD, enable })
+      tags.push(`Your ${ANCHOR_LABEL[a]} · ${says(vary)}`)
+    }
+    while (plan.length < 8) wild(heart.length ? 'New around ♥' : 'All new')
+  }
+  const brushes = breed(parents, { step: ALL_STEPS.filter((st) => genesOf(st).some((g) => allFree.includes(g.id))), plan, look: opts.look, nudge: opts.nudge, lively: opts.lively ?? true }, seed)
+  return { brushes, tags: [null, ...tags] }
+}
+
+/**
+ * ♥: what makes a card special. Each aspect is set back to the parent's version, one at a
+ * time; the aspects whose loss changes the tiny look most are what's special.
+ * Returns every aspect with its score (biggest first) and the special ones.
+ */
+export function findSpecial(card: Brush, parent: Brush, look: (b: Brush) => ArrayLike<number>): { scores: { aspect: string; score: number }[]; special: string[] } {
+  const base = look(card)
+  const scores = ASPECTS.map((a) => {
+    const c = { ...card }
+    for (const st of a.steps) for (const g of genesOf(st)) c[g.id] = parent[g.id]
+    return { aspect: a.id, score: pixelDistance(base, look(c)) }
+  }).sort((x, y) => y.score - x.score)
+  const top = scores[0].score
+  // even small differences count (a card from a Fine-tune round): the biggest ones are what you saw
+  const special = top <= 0 ? [] : scores.filter((x) => x.score > 0 && x.score >= top * 0.5).map((x) => x.aspect)
+  return { scores, special }
 }
 
 /** Every step: what Explore varies when nothing is kept. */

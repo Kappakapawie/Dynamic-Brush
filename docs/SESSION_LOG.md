@@ -37,4 +37,12 @@ Newest at the top. Each entry: date, done, next, blockers, spec status.
   draft grain being tiled 16x too small. 47 unit tests, e2e passes.
 - **Next:** the user tries focused rounds and the history tree, and says what was
   interesting about keeping parts; the side-by-side Photoshop check (M2).
-- **Spec status:** 002 in progress (export and calibration done, side-by-side check left). 001 in progress. Tickets 01, 02 and 04 done; 03 and 05-09 in progress.
+- **Then:** the user found Colour + Flow keeps give brushes that are "almost art itself"
+  and asked that every card be its own experiment, that early rounds vary a lot, and for
+  a ♥ that finds what's special. Spec 003 (M1.5) and a test sheet; the user: "gave me the
+  aha". The user hit a destroyed brush after many Crosshatch rounds (compound fades, low
+  flow, harsh texture modes): fixed paint floor and repair. Then spec 003 built
+  (decision 0011). 53 unit tests, e2e passes.
+- **Next:** the user tries per-card experiments and ♥; tune `PARTNER_TABLE` from that.
+  M2 side-by-side Photoshop check.
+- **Spec status:** 003 done. 002 in progress (export and calibration done, side-by-side check left). 001 in progress. Tickets 01, 02 and 04 done; 03 and 05-09 in progress.

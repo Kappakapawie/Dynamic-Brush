@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { type Brush, describe, genesOf, MATERIALS, materialBrush, type StepId, STEPS } from '../engine/brush'
-  import { ASPECTS, breed, type ExploreTag, exploreRound, nudgesFor, stepsToVary, TAG_LABELS } from '../engine/evolve'
+  import { ASPECTS, breed, exploreRound, findSpecial, nudgesFor, stepsToVary } from '../engine/evolve'
   import type { Path } from '../engine/path'
   import { hashSeed } from '../engine/random'
   import BigCanvas from './BigCanvas.svelte'
@@ -17,7 +17,9 @@
   type Snap = {
     id: number; parent: number | null; at: number
     mode: Mode; stepIdx: number; rounds: number; kept: string[]; fine: boolean
-    candidates: Brush[]; tags: (ExploreTag | null)[]; gen: number
+    candidates: Brush[]; tags: (string | null)[]; gen: number
+    /** ♥ aspects active in this round. */
+    heart?: string[]
   }
   type Saved = { id: string; name: string; brush: Brush; stepIdx: number; savedAt: number }
 
@@ -36,7 +38,12 @@
   let gen = $state(1)
   let candidates = $state<Brush[]>([])
   /** What each card changed (Explore), shown on the card. */
-  let tags = $state<(ExploreTag | null)[]>([])
+  let tags = $state<(string | null)[]>([])
+  /** ♥: aspects found special in a loved card; kept while exploring until cleared. */
+  let heart = $state<string[]>([])
+  let hearted = $state(false)
+  /** Prefer lively cards (layering, colour variety). */
+  let lively = $state(true)
   /** The undo tree: every round ever shown, linked to the round it grew from. */
   let nodes = $state<Snap[]>([])
   let currentId = $state<number | null>(null)
@@ -74,7 +81,7 @@
   const current = $derived(nodes.find((x) => x.id === currentId))
 
   /** Show a new round of nine and record it in the undo tree as a child of the current round. */
-  function setGeneration(kids: Brush[], kidTags: (ExploreTag | null)[] = []) {
+  function setGeneration(kids: Brush[], kidTags: (string | null)[] = []) {
     candidates = kids
     tags = kidTags
     gen++
@@ -85,6 +92,7 @@
       id, parent: currentId, at: Date.now(),
       mode, stepIdx, rounds, kept: [...kept], fine,
       candidates: $state.snapshot(kids) as Brush[], tags: [...kidTags], gen,
+      heart: hearted ? [...heart] : undefined,
     }
     nodes = [...nodes.slice(-399), snap]
     currentId = id
@@ -102,6 +110,8 @@
     candidates = n.candidates
     tags = n.tags
     gen = n.gen
+    hearted = !!n.heart
+    heart = n.heart ? [...n.heart] : []
     selected = []
     renderMs = []
     currentId = id
@@ -118,9 +128,18 @@
     mode = 'explore'
     kept = []
     fine = false
-    const round = exploreRound([materialBrush(materialId)], [], Date.now() & 0xffff, { look: lookFor('tip') })
+    heart = []
+    hearted = false
+    const round = exploreRound([materialBrush(materialId)], [], Date.now() & 0xffff, { look: lookFor('tip'), depth: 0, lively })
     setGeneration(round.brushes, round.tags)
     started = true
+  }
+
+  /** Rounds since the material: the depth of a snapshot in the undo tree. */
+  function depthOf(id: number | null): number {
+    let d = 0
+    for (let n = nodes.find((x) => x.id === id); n && n.parent != null; n = nodes.find((x) => x.id === n!.parent)) d++
+    return d
   }
 
   /** Tiny rendering used to keep the nine cards looking different from each other. */
@@ -130,17 +149,40 @@
     rounds++
     const seed = hashSeed(gen, 77)
     if (mode === 'explore' && !fine && !opts.explore) {
-      // the usual Explore round: one part changes per card
-      const round = exploreRound(parents, kept, seed, { look: lookFor(sceneStep), nudge: opts.nudge })
+      // the usual Explore round: every card is its own experiment
+      const round = exploreRound(parents, kept, seed, { look: lookFor(sceneStep), nudge: opts.nudge, depth: depthOf(currentId) + 1, heart: hearted ? heart : [], lively })
       setGeneration(round.brushes, round.tags)
       return
     }
     const locked = mode === 'steps' ? new Set(locks) : new Set<string>()
     const kids = breed(parents, { step: varySteps, locks: locked, explore: opts.explore, fine: fine && !opts.explore, nudge: opts.nudge, look: lookFor(sceneStep) }, seed)
-    setGeneration(kids, mode === 'explore' ? kids.map((_, i) => (i === 0 ? null : opts.explore ? 'wild' : 'close')) : [])
+    setGeneration(kids, mode === 'explore' ? kids.map((_, i) => (i === 0 ? null : opts.explore ? 'All new' : 'A little different')) : [])
   }
 
   const pick = (i: number) => breedFrom([candidates[i]])
+
+  /** ♥ a card: find what makes it special (against the brush it grew from) and explore around that. */
+  function heartCard(i: number) {
+    const card = candidates[i]
+    const from = i === 0 ? (nodes.find((x) => x.id === current?.parent)?.candidates[0] ?? card) : candidates[0]
+    const found = findSpecial(card, from, lookFor('tip')).special
+    heart = found
+    hearted = true
+    fine = false
+    breedFrom([card])
+  }
+
+  /** Correct what ♥ found: add or remove an aspect, then show a new round around it. */
+  function toggleHeart(id: string) {
+    heart = heart.includes(id) ? heart.filter((x) => x !== id) : [...heart, id]
+    breedFrom([candidates[0]])
+  }
+
+  function clearHeart() {
+    heart = []
+    hearted = false
+    breedFrom([candidates[0]])
+  }
   const cross = () => breedFrom(selected.map((i) => candidates[i]))
   const explore = () => breedFrom([candidates[0]], { explore: true })
   const nudge = (id: string) => breedFrom([candidates[0]], { nudge: id })
@@ -178,7 +220,7 @@
     } else {
         mode = 'explore'
       rounds = 0
-      const round = exploreRound([candidates[0]], kept, hashSeed(gen, 55), { look: lookFor('tip') })
+      const round = exploreRound([candidates[0]], kept, hashSeed(gen, 55), { look: lookFor('tip'), depth: depthOf(currentId) + 1, heart: hearted ? heart : [], lively })
       setGeneration(round.brushes, round.tags)
     }
   }
@@ -214,7 +256,9 @@
     currentId = null
     mode = 'explore'
     rounds = 0
-    const round = exploreRound([s.brush], kept, hashSeed(gen, 91), { look: lookFor('tip') })
+    heart = []
+    hearted = false
+    const round = exploreRound([s.brush], kept, hashSeed(gen, 91), { look: lookFor('tip'), depth: 0, lively })
     setGeneration(round.brushes, round.tags)
   }
 
@@ -224,7 +268,10 @@
     saved = (await get<Saved[]>('saved')) ?? []
     if (sess && Array.isArray(sess.candidates) && sess.candidates.length) {
       ;({ stepIdx, rounds, gen, candidates, visited, locks, fgHex, bgHex, paperHex, plain, simulate, scribble } = sess as never)
-      tags = (sess.tags as (ExploreTag | null)[]) ?? []
+      tags = (sess.tags as (string | null)[]) ?? []
+      heart = (sess.heart as string[]) ?? []
+      hearted = !!sess.hearted
+      lively = sess.lively !== false
       mode = (sess.mode as Mode) ?? 'explore'
       kept = (sess.kept as string[]) ?? []
       fine = !!sess.fine
@@ -237,7 +284,7 @@
 
   let saveTimer = 0
   $effect(() => {
-    const snap = $state.snapshot({ mode, kept, fine, tags, stepIdx, rounds, gen, candidates, visited, locks, fgHex, bgHex, paperHex, plain, simulate, scribble, nodes, currentId })
+    const snap = $state.snapshot({ mode, kept, fine, tags, heart, hearted, lively, stepIdx, rounds, gen, candidates, visited, locks, fgHex, bgHex, paperHex, plain, simulate, scribble, nodes, currentId })
     if (!loaded || !started) return
     clearTimeout(saveTimer)
     saveTimer = window.setTimeout(() => set('session', snap), 400)
@@ -344,6 +391,7 @@
         <button class:on={showTree} onclick={() => (showTree = !showTree)} title="Every brush you chose; click one to go back to it">History ({nodes.length})</button>
         <button onclick={explore} title="Nine wild new brushes (E)">✦ Surprise me</button>
         {#if mode === 'explore'}<button class:on={fine} onclick={() => (fine = !fine)} title="Only small changes from now on">{fine ? '✓ Fine-tune' : 'Fine-tune'}</button>{/if}
+        {#if mode === 'explore'}<button class:on={lively} onclick={() => (lively = !lively)} title="Prefer brushes with layering and colour life, not just different ones">{lively ? '✓ Lively' : 'Lively'}</button>{/if}
         {#if selected.length >= 2}<button class="primary" onclick={cross}>Cross {selected.length}</button>{/if}
         <button onclick={playAll}>▶ Play all</button>
         {#if scribble.length}<button onclick={() => (scribble = [])}>Default stroke</button>{/if}
@@ -373,6 +421,18 @@
           </button>
         {/each}
       </div>
+      {#if hearted}
+        <div class="heartline" aria-label="Special">
+          <span class="heart">♥</span>
+          <span>{heart.length ? 'Seems special:' : 'Nothing stood out. Tap what you love:'}</span>
+          {#each ASPECTS as a (a.id)}
+            {#if !kept.includes(a.id)}
+              <button class="chip" class:kept={heart.includes(a.id)} onclick={() => toggleHeart(a.id)} title={heart.includes(a.id) ? `${a.label} stays (tap if it isn't what you love)` : `Add ${a.label}`}>{heart.includes(a.id) ? '♥' : '+'} {a.label}</button>
+            {/if}
+          {/each}
+          <button class="chip ghost" onclick={clearHeart} aria-label="Remove heart">✕</button>
+        </div>
+      {/if}
     {/if}
     <div class="nudges">
       {#each nudges as nd (nd.id)}<button class="chip" onclick={() => nudge(nd.id)}>{nd.label}</button>{/each}
@@ -393,7 +453,7 @@
           seed={seedOf(i)}
           {scene}
           index={i}
-          tag={tags[i] ? TAG_LABELS[tags[i]!] : undefined}
+          tag={tags[i] ?? undefined}
           current={i === 0}
           selected={selected.includes(i)}
           {simulate}
@@ -402,6 +462,7 @@
           ontoggle={() => toggle(i)}
           onscribble={addScribble}
           onexpand={() => { bigIndex = i; bigBrush = b }}
+          onheart={mode === 'explore' ? () => heartCard(i) : undefined}
           onrendered={(ms) => (renderMs = [...renderMs, ms].slice(-9))}
         />
       {/each}
@@ -451,6 +512,8 @@
   .mode { border-radius: 99px; padding: 6px 14px; background: transparent; border: 1px solid var(--line); color: var(--muted); }
   .mode.active { background: var(--panel-2, #2a2833); color: var(--text); border-color: var(--accent); }
   .keeps { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 6px; font-size: 13px; }
+  .heartline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 6px; font-size: 13px; }
+  .heartline .heart { color: #ff6b81; font-size: 16px; }
   .chip.kept { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   button.on { border-color: var(--accent); color: var(--accent); }
   .steps { display: flex; gap: 4px; padding: 10px 18px 0; overflow-x: auto; }

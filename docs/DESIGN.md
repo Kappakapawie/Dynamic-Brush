@@ -34,14 +34,18 @@ colour and blend mode. Colour dynamics vary the colour per dab.
 
 **Explore (the main screen).** Every card is a whole brush: breeding varies every step
 that is not kept. The player keeps parts in plain words (Shape = tip; Texture = grain +
-break-up; Motion = stroke + motion; Colour; Flow). Each round fans out from the pick
-(`exploreRound`): one close variation, then up to five focused cards that change ONE
-part each at full strength (texture, shape, motion, colour, flow; kept parts are
-skipped), then wild cards that change everything. Every card carries a tag
-("New texture", "New shape", "Wild"...), so the user sees what moved. Changing one part
-while the rest holds still is what made the user's experiments with keeping parts
-interesting, so every round does it for them. It never narrows, so there is always a
-real choice. Fine-tune switches to small variations only (`FINE`).
+break-up; Motion = stroke + motion; Colour; Flow). Every card is its own experiment
+(`exploreRound`, spec 003). The first `WILD_ROUNDS` (3) rounds from a material are all
+wild, with colour and mixing switched on and off (`spice`), so the user sees the whole
+range. After that a round has one close card, then cards that each keep one part of the
+brush and change its partners (`PARTNER_TABLE`: keep colour -> new mixing; keep shape ->
+new texture + motion; keep texture -> new shape + texture mode; keep motion -> new colour
++ scatter; keep flow -> new colour + shape; "style" = colour + flow kept, new forms),
+then wild cards. Each card's tag says what it kept and what changed. Parts the user keeps
+never change. It never narrows on its own. Candidates are picked to look different and
+(toggle "Lively", on by default) to look lively: colour variety and layered mid-tones,
+scaled by coverage so thin strokes don't win (`liveliness`). Fine-tune switches to small
+variations only (`FINE`).
 "Surprise me" makes all eight wild. About 3 settings change in a close card, 9 in a
 clear one, 20 in a wild one.
 
@@ -54,6 +58,18 @@ rejected (retry up to 12 times), so no card is a near-empty stub.
 steps loop (after Flow comes Tip again). In the Motion step, a control that would be
 invisible gets its partner setting moved so it shows (angle control on a round tip gets
 a flatter tip, and so on); the Motion demo stroke tilts the pen so tilt controls show.
+
+**♥ Heart.** Hearting a card picks it and finds what makes it special (`findSpecial`):
+each aspect is set back to the brush it grew from, one at a time, and the aspects whose
+loss changes the tiny look most are special. A line shows them as chips the user can
+correct. While a heart is active those aspects stay on every card except "Closer to ♥";
+the rest explores ("New around ♥"). The heart is saved in the history snapshot.
+
+**No faint brushes.** Every card must show at least `MIN_INK` paint on the tiny look (and
+60% of the parent's). A card still too faint is repaired step by step (`FADERS`: flow and
+opacity, fade/tilt controls, grain depth and mode, scatter, colour jitter, spacing, thin
+tips, texture off), touching only settings that card may vary; a parent that barely paints
+is repaired before breeding, so a faint pick can't spread.
 
 **History tree.** Every round is a snapshot (`Snap`: pick, cards, tags, kept parts,
 mode). Clicking an older snapshot restores it; breeding from there starts a new branch

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { GENES, genesOf, materialBrush, type StepId, STEPS } from '../src/engine/brush'
-import { ALL_STEPS, ASPECTS, breed, distance, exploreRound, firstGeneration, MIN_INK, nudgesFor, stepsToVary } from '../src/engine/evolve'
+import { ALL_STEPS, ASPECTS, breed, distance, exploreRound, findSpecial, firstGeneration, MIN_INK, nudgesFor, stepsToVary } from '../src/engine/evolve'
 import { renderScene } from '../src/ui/scene'
 
 const parent = materialBrush('charcoal')
@@ -118,28 +118,61 @@ describe('exploring', () => {
   })
 })
 
-describe('Explore rounds (one part changes per card)', () => {
-  const steps = (id: string) => ASPECTS.find((a) => a.id === id)!.steps
-  it('tags every card and changes only the tagged part', () => {
-    const { brushes, tags } = exploreRound([parent], [], 7)
+describe('Explore rounds (every card its own experiment)', () => {
+  const later = { depth: 5 }
+  const genesOfAspects = (ids: string[]) => ASPECTS.filter((a) => ids.includes(a.id)).flatMap((a) => a.steps).flatMap((st) => genesOf(st))
+  const changed = (a: typeof parent, b: typeof parent) => GENES.filter((g) => a[g.id] !== b[g.id]).map((g) => g.id)
+
+  it('makes the first rounds all wild, and different from each other', () => {
+    const { brushes, tags } = exploreRound([parent], [], 7, { depth: 0 })
     expect(brushes).toHaveLength(9)
     expect(tags[0]).toBeNull()
-    expect(tags).toContain('texture')
-    expect(tags).toContain('shape')
-    expect(tags).toContain('wild')
+    expect(tags.slice(1).every((t) => t === 'All new')).toBe(true)
+    const early = brushes.slice(1).reduce((a, b) => a + distance(b, parent, GENES), 0)
+    const late = exploreRound([parent], [], 7, later).brushes.slice(1).reduce((a, b) => a + distance(b, parent, GENES), 0)
+    expect(early).toBeGreaterThan(late)
+  })
+
+  it('later rounds: a close card, "Your X" experiments, then wild cards', () => {
+    const { tags } = exploreRound([parent], [], 7, later)
+    expect(tags[1]).toBe('A little different')
+    expect(tags[2]).toMatch(/^Your colours & mixing · new /)
+    expect(tags.filter((t) => t?.startsWith('Your ')).length).toBeGreaterThanOrEqual(4)
+    expect(tags).toContain('All new')
+  })
+
+  it('an experiment card keeps its anchor part unchanged', () => {
+    const { brushes, tags } = exploreRound([parent], [], 11, later)
+    const anchorOf: Record<string, string[]> = { 'colours & mixing': ['colour', 'flow'], colour: ['colour'], shape: ['shape'], motion: ['motion'], flow: ['flow'] }
     brushes.forEach((b, i) => {
-      const t = tags[i]
-      if (!t || t === 'close' || t === 'wild') return
-      const own = new Set(steps(t))
-      for (const st of ALL_STEPS) if (!own.has(st)) for (const g of genesOf(st)) if (g.id !== 'colorOn') expect(b[g.id]).toEqual(parent[g.id])
-      expect(distance(b, parent, steps(t).flatMap((st) => genesOf(st)))).toBeGreaterThan(0)
+      const m = tags[i]?.match(/^Your (.+?) · /)
+      if (!m || !anchorOf[m[1]]) return
+      for (const g of genesOfAspects(anchorOf[m[1]])) expect(b[g.id], `${tags[i]}: ${g.id}`).toEqual(parent[g.id])
+      expect(changed(b, parent).length).toBeGreaterThan(0)
     })
   })
-  it('never offers a part the user keeps', () => {
-    const { brushes, tags } = exploreRound([parent], ['shape', 'texture'], 8)
-    expect(tags).not.toContain('shape')
-    expect(tags).not.toContain('texture')
-    for (const b of brushes) for (const g of [...genesOf('tip'), ...genesOf('grain'), ...genesOf('breakup')]) if (!g.fixed) expect(b[g.id]).toEqual(parent[g.id])
+
+  it('never changes a part the user keeps, on any card or round', () => {
+    for (const depth of [0, 5]) {
+      const { brushes } = exploreRound([parent], ['shape', 'texture'], 8, { depth })
+      for (const b of brushes) for (const g of genesOfAspects(['shape', 'texture'])) expect(b[g.id]).toEqual(parent[g.id])
+    }
+  })
+
+  it('♥ parts change only on the close card', () => {
+    const { brushes, tags } = exploreRound([parent], [], 9, { depth: 5, heart: ['texture'] })
+    expect(tags[1]).toBe('Closer to ♥')
+    brushes.slice(2).forEach((b) => { for (const g of genesOfAspects(['texture'])) expect(b[g.id]).toEqual(parent[g.id]) })
+  })
+})
+
+describe('♥ find what is special', () => {
+  it('finds the part that was made different', () => {
+    const look = (b: typeof parent) => renderScene(b, 5, { w: 60, h: 36, fg: [0.1, 0.1, 0.1], bg: [0.8, 0.3, 0.2], paper: [0.96, 0.94, 0.9], plain: true, step: 'tip', scribble: [], draft: true }).rgb
+    const card = { ...parent, grainOn: true, grainType: 'crosshatch', grainMode: 'subtract', grainDepth: 1, grainScale: 1.5 }
+    const { special, scores } = findSpecial(card, parent, look)
+    expect(special).toEqual(['texture'])
+    expect(scores.find((x) => x.aspect === 'shape')!.score).toBe(0)
   })
 })
 

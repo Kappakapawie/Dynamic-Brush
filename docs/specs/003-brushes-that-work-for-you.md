@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Blocked by: None
 
 # 003: Brushes that work for you
@@ -95,4 +95,10 @@ user loves one card, there is no way to say "more of what makes THIS one special
   different forms. Taken from it: keep the strips; Colour + Flow together is a strong
   "style" keep (one palette and mixing, new forms), so the partner table also treats
   that pair as a unit; liveliness must not favour thin or small strokes.
+
+- 2026-12-03, built: per-card experiments with `PARTNER_TABLE` (plus "style" = colour +
+  flow), `WILD_ROUNDS` 3 with `spice`, `liveliness` + "Lively" toggle, ♥ via `findSpecial`
+  with correctable chips and the heart in history snapshots, faint-brush floor and repair.
+  Not built: the underpainting option (the user preferred the strips; in the backlog).
+  53 unit tests, e2e covers ♥.
 
