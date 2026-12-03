@@ -51,3 +51,8 @@ npm run dev
 ```
 
 Tests: `npm test` (engine, Vitest) and `npm run test:e2e` (browser, Playwright).
+
+## Try it without installing
+
+Download `release/dynamic-brush.html` (on GitHub: open the file, then the download button) and
+double-click it. It is the whole app in one file. Rebuild it with `npm run single`.

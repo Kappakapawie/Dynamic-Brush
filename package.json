@@ -10,7 +10,8 @@
     "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json",
     "test": "vitest run",
     "test:e2e": "node tests/e2e.mjs",
-    "samples": "rolldown tools/make-samples.ts --platform node --format esm --file node_modules/.tmp/make-samples.mjs && node node_modules/.tmp/make-samples.mjs samples"
+    "samples": "rolldown tools/make-samples.ts --platform node --format esm --file node_modules/.tmp/make-samples.mjs && node node_modules/.tmp/make-samples.mjs samples",
+    "single": "vite build --base ./ && node tools/single-file.mjs"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
