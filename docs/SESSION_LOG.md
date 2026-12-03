@@ -22,6 +22,6 @@ Newest at the top. Each entry: date, done, next, blockers, spec status.
   grain (as a pattern), break-up, colour and tool options. Test file
   `samples/dynamic-brush-modes.abr` sent to the user. The user checked it in Photoshop:
   all texture and dual modes, fade, colour jitter, direction and initial direction work
-  (direction/initial direction indices were swapped and fixed). Next: calibrate the
-  preview for texture Height/Linear Height and dual Hard Mix/Linear Height; M1 history tree.
-- **Spec status:** 002 in progress (export done, preview calibration left). 001 in progress. Tickets 01, 02 and 04 done; 03 and 05-09 in progress.
+  (direction/initial direction indices were swapped and fixed). Then calibrated the
+  preview for those four modes. Next: the user's side-by-side check; M1 history tree.
+- **Spec status:** 002 in progress (export and calibration done, side-by-side check left). 001 in progress. Tickets 01, 02 and 04 done; 03 and 05-09 in progress.

@@ -139,3 +139,8 @@ pixel for pixel (backlog, needs reference strokes).
   so width swells and thins with direction. "Direction" (6) keeps a constant thin line
   that turns with the path (spikes at sharp zigzag turns). Both as intended: control map
   confirmed. Export side of M2 is done; left: preview calibration for four modes (backlog).
+- 2026-12-03: Calibrated: Height, Linear Height and Hard Mix now depend on paint strength
+  (dab flow x opacity for dual and per-tip texture, coverage for stroke texture): solid at
+  full strength, high points only when weak. `modes-preview.png` now matches Photoshop's
+  thumbnails for all 10 texture and 8 dual modes (textured/broken vs solid). Left for
+  M2's done-when: the user's side-by-side stroke check.

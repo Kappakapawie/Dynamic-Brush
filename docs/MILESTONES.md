@@ -18,8 +18,8 @@
   checked by the user in their Photoshop. Includes the "Include Tool Settings" check.
   Spec: `docs/specs/002-full-photoshop-export.md`.
 - Status: active. Progress (2026-12-03): every setting is written and confirmed in
-  Photoshop (modes, texture, dual, colour, fade, direction, initial direction). Left: match
-  the preview to Photoshop for four modes (backlog), then the user's stroke check.
+  Photoshop (modes, texture, dual, colour, fade, direction, initial direction). The preview
+  matches Photoshop's thumbnails for every mode. Left: the user's side-by-side stroke check.
 
 ## M3: Procreate export
 - Goals: G2
