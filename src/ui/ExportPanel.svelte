@@ -24,11 +24,11 @@
 <div class="backdrop" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) onclose() }}>
   <div class="modal" role="dialog" aria-label="Export">
     <h2>Export for Photoshop</h2>
-    <label class="name">Name <input bind:value={name} /></label>
+    <label class="name" title="The brush name Photoshop shows">Name <input bind:value={name} /></label>
     <div class="row">
-      <button class="primary" onclick={abr}>Download .abr brush</button>
-      <button onclick={tipPng}>Tip as PNG</button>
-      {#if on(brush, 'grainOn')}<button onclick={grainPng}>Grain as PNG</button>{/if}
+      <button class="primary" onclick={abr} title="The full brush for Photoshop: double-click the file to import it">Download .abr brush</button>
+      <button onclick={tipPng} title="Only the tip shape as an image (Edit → Define Brush Preset in Photoshop)">Tip as PNG</button>
+      {#if on(brush, 'grainOn')}<button onclick={grainPng} title="Only the texture as an image (Edit → Define Pattern in Photoshop)">Grain as PNG</button>{/if}
     </div>
     <p class="note">
       <strong>Open the .abr in Photoshop</strong> (double-click it, or Brushes panel ☰ → Import Brushes). It carries
@@ -37,7 +37,7 @@
     </p>
     <p class="note">Nothing downloads? Some preview pages block downloads; run the app locally (see README).</p>
     <p class="note">If the .abr won't open, the PNG tip still works: open it, Edit → Define Brush Preset.</p>
-    <div class="row end"><button onclick={onclose}>Close</button></div>
+    <div class="row end"><button onclick={onclose} title="Back to breeding">Close</button></div>
   </div>
 </div>
 

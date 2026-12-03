@@ -45,6 +45,9 @@ try {
   const after = await pixels(4)
   if (before === after) fail('clicking a card did not breed a new generation')
   console.log('breed round took (wall, incl. wait)', Date.now() - t0, 'ms')
+  // everything needs a mouse-over explanation
+  const untitled = async () => page.locator('button:not([title]), label:not([title]):has(input)').evaluateAll((els) => els.filter((e) => e.offsetParent && !e.closest('[title]:not(button):not(label)')).map((e) => e.textContent.trim() || e.getAttribute('aria-label')))
+  for (const t of await untitled()) fail(`no mouse-over explanation on "${t}"`)
   const foot = await page.locator('.foot').innerText()
   console.log('footer:', foot.split('·').pop().trim())
 

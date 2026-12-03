@@ -11,6 +11,7 @@
   import { get, set } from './store'
   import { renderScene } from './scene'
   import { blit, hexToRgb } from './util'
+  import { ASPECT_HINTS, COLUMN_HINTS, NUDGE_FOOT, NUDGE_HINTS } from './hints'
 
   type Mode = 'explore' | 'steps'
   /** One snapshot in the undo tree: a round of nine, and everything needed to return to it. */
@@ -342,12 +343,12 @@
     <label title="Foreground colour">Colour 1 <input type="color" bind:value={fgHex} /></label>
     <label title="Background colour">Colour 2 <input type="color" bind:value={bgHex} /></label>
     <label title="Paper">Paper <input type="color" bind:value={paperHex} /></label>
-    <label class="check"><input type="checkbox" bind:checked={plain} /> Plain</label>
+    <label class="check" title="Plain: one stroke on plain paper, without the colour strips and the second stroke"><input type="checkbox" bind:checked={plain} /> Plain</label>
     <label class="check" title="With a mouse, slow strokes press harder"><input type="checkbox" bind:checked={simulate} /> Mouse pressure</label>
   </div>
   <div class="right">
-    <button onclick={() => (showLibrary = !showLibrary)}>My brushes ({saved.length})</button>
-    {#if started}<button onclick={() => (started = false)}>New</button>{/if}
+    <button onclick={() => (showLibrary = !showLibrary)} title="Brushes you saved: continue breeding or export them">My brushes ({saved.length})</button>
+    {#if started}<button onclick={() => (started = false)} title="Start a new brush from a material (your history and saved brushes stay)">New</button>{/if}
   </div>
 </header>
 
@@ -358,9 +359,9 @@
       <div class="saved">
         <span>{s.name}</span>
         <span class="muted">{new Date(s.savedAt).toLocaleDateString()}</span>
-        <button onclick={() => resume(s)}>Continue</button>
-        <button onclick={() => (exporting = s.brush)}>Export</button>
-        <button onclick={() => (saved = saved.filter((x) => x.id !== s.id))} aria-label="Delete">✕</button>
+        <button onclick={() => resume(s)} title="Keep breeding from this brush">Continue</button>
+        <button onclick={() => (exporting = s.brush)} title="Download this brush for Photoshop">Export</button>
+        <button onclick={() => (saved = saved.filter((x) => x.id !== s.id))} aria-label="Delete" title="Delete this saved brush">✕</button>
       </div>
     {/each}
   </section>
@@ -372,7 +373,7 @@
     <p class="lead">Pick a starting material. You get nine different brushes; click the one you like, and the next nine grow from it.</p>
     <div class="materials">
       {#each MATERIALS as m (m.id)}
-        <button class="material" onclick={() => start(m.id)} data-testid="material">
+        <button class="material" onclick={() => start(m.id)} data-testid="material" title={`Start from ${m.name}: ${describe(materialBrush(m.id))}. You get nine brushes grown from it`}>
           <canvas use:materialPreview={m.id} aria-hidden="true"></canvas>
           <strong>{m.name}</strong>
           <span class="muted">{describe(materialBrush(m.id))}</span>
@@ -382,13 +383,13 @@
   </main>
 {:else}
   <div class="modes">
-    <button class="mode" class:active={mode === 'explore'} onclick={() => setMode('explore')}>Explore</button>
+    <button class="mode" class:active={mode === 'explore'} onclick={() => setMode('explore')} title="Explore: nine whole brushes every round; click the one you like">Explore</button>
     <button class="mode" class:active={mode === 'steps'} onclick={() => setMode('steps')} title="Advanced: vary one group of Photoshop settings at a time">Step by step (advanced)</button>
   </div>
   {#if mode === 'steps'}
   <nav class="steps" aria-label="Steps">
     {#each STEPS as st, k (st.id)}
-      <button class="step" class:active={k === stepIdx} class:seen={visited.includes(k)} onclick={() => gotoStep(k)}>
+      <button class="step" class:active={k === stepIdx} class:seen={visited.includes(k)} onclick={() => gotoStep(k)} title={`${st.name}: ${st.blurb}`}>
         <span class="n">{k + 1}</span>{st.name}
       </button>
     {/each}
@@ -411,20 +412,20 @@
         <button onclick={explore} title="Nine wild new brushes (E)">✦ Surprise me</button>
         {#if mode === 'explore'}<button class:on={fine} onclick={() => (fine = !fine)} title="Only small changes from now on">{fine ? '✓ Fine-tune' : 'Fine-tune'}</button>{/if}
         {#if mode === 'explore'}<button class:on={lively} onclick={() => (lively = !lively)} title="Prefer brushes with layering and colour life, not just different ones">{lively ? '✓ Lively' : 'Lively'}</button>{/if}
-        {#if selected.length >= 2}<button class="primary" onclick={cross}>Cross {selected.length}</button>{/if}
-        <button onclick={playAll}>▶ Play all</button>
+        {#if selected.length >= 2}<button class="primary" onclick={cross} title="Mix the selected brushes into nine new ones">Cross {selected.length}</button>{/if}
+        <button onclick={playAll} title="Play the drawing demo on all nine cards">▶ Play all</button>
         {#if scribble.length}<button class="scribbling" onclick={() => (scribble = [])} title="The cards are showing your own drawing. Click to go back to the standard test stroke">✎ Your scribble · ✕ Default stroke</button>{/if}
         {#if naming === null}
-          <button onclick={() => (naming = `Brush ${saved.length + 1}`)}>Save</button>
+          <button onclick={() => (naming = `Brush ${saved.length + 1}`)} title="Save your brush to My brushes">Save</button>
         {:else}
           <form class="save" onsubmit={(e) => { e.preventDefault(); saveCurrent() }}>
-            <input id="save-name" bind:value={naming} aria-label="Brush name" />
-            <button class="primary" type="submit">Save</button>
-            <button type="button" onclick={() => (naming = null)} aria-label="Cancel">✕</button>
+            <input id="save-name" bind:value={naming} aria-label="Brush name" title="Name for the saved brush" />
+            <button class="primary" type="submit" title="Save with this name">Save</button>
+            <button type="button" onclick={() => (naming = null)} aria-label="Cancel" title="Don't save">✕</button>
           </form>
         {/if}
-        {#if mode === 'steps'}<button onclick={() => gotoStep(stepIdx + 1)}>{stepIdx < STEPS.length - 1 ? 'Next step →' : 'Back to Tip ↻'}</button>{/if}
-        <button class="primary" onclick={() => (exporting = candidates[0])}>Done · Export</button>
+        {#if mode === 'steps'}<button onclick={() => gotoStep(stepIdx + 1)} title="Go on to the next group of settings, keeping your brush">{stepIdx < STEPS.length - 1 ? 'Next step →' : 'Back to Tip ↻'}</button>{/if}
+        <button class="primary" onclick={() => (exporting = candidates[0])} title="Download your brush for Photoshop (.abr)">Done · Export</button>
       </div>
     </div>
 
@@ -433,17 +434,17 @@
     {/if}
     {#if mode === 'explore'}
       <div class="keeps" aria-label="Keep">
-        <span class="muted">Keep:</span>
+        <span class="muted" title="Keep: parts that stay exactly as they are on every card">Keep:</span>
         {#each ASPECTS as a (a.id)}
-          <button class="chip keep" class:kept={kept.includes(a.id)} onclick={() => toggleKeep(a.id)} title={kept.includes(a.id) ? `${a.label} stays as it is` : `${a.label} keeps changing`}>
+          <button class="chip keep" class:kept={kept.includes(a.id)} onclick={() => toggleKeep(a.id)} title={`${ASPECT_HINTS[a.id]}. ${kept.includes(a.id) ? 'Kept: stays exactly as it is on every card. Click to let it change' : 'Click to keep it exactly as it is on every card'}`}>
             {kept.includes(a.id) ? '✓' : ''} {a.label}
           </button>
         {/each}
       </div>
       <div class="keeps" aria-label="Work on">
-        <span class="muted">Work on:</span>
+        <span class="muted" title="Work on: parts every card must change, while the rest stays">Work on:</span>
         {#each ASPECTS as a (a.id)}
-          <button class="chip work" class:working={work.includes(a.id)} onclick={() => toggleWork(a.id)} title={work.includes(a.id) ? `Every card changes ${a.label}; tap to stop` : `Make every card change ${a.label}, keep the rest`}>
+          <button class="chip work" class:working={work.includes(a.id)} onclick={() => toggleWork(a.id)} title={`${ASPECT_HINTS[a.id]}. ${work.includes(a.id) ? 'Working on it: every card changes it, the rest stays. Click to stop' : 'Click to make every card change it and keep the rest'}`}>
             {work.includes(a.id) ? '✎' : ''} {a.label}
           </button>
         {/each}
@@ -454,27 +455,27 @@
           <span>{heart.length ? 'Seems special:' : 'Nothing stood out. Tap what you love:'}</span>
           {#each ASPECTS as a (a.id)}
             {#if !kept.includes(a.id)}
-              <button class="chip" class:kept={heart.includes(a.id)} onclick={() => toggleHeart(a.id)} title={heart.includes(a.id) ? `${a.label} stays (tap if it isn't what you love)` : `Add ${a.label}`}>{heart.includes(a.id) ? '♥' : '+'} {a.label}</button>
+              <button class="chip" class:kept={heart.includes(a.id)} onclick={() => toggleHeart(a.id)} title={`${ASPECT_HINTS[a.id]}. ${heart.includes(a.id) ? 'Seems special, so it stays. Click if it is not what you love' : 'Click if this is part of what you love'}`}>{heart.includes(a.id) ? '♥' : '+'} {a.label}</button>
             {/if}
           {/each}
-          <button class="chip ghost" onclick={clearHeart} aria-label="Remove heart">✕</button>
+          <button class="chip ghost" onclick={clearHeart} aria-label="Remove heart" title="Remove the heart: explore freely again">✕</button>
         </div>
       {/if}
     {/if}
     <div class="nudges">
-      {#each nudges as nd (nd.id)}<button class="chip" onclick={() => nudge(nd.id)}>{nd.label}</button>{/each}
-      {#if mode === 'steps'}<button class="chip ghost" onclick={() => (showLocks = !showLocks)}>🔒 Lock settings {locks.filter((l) => stepGenes.some((g) => g.id === l)).length || ''}</button>{/if}
+      {#each nudges as nd (nd.id)}<button class="chip" onclick={() => nudge(nd.id)} title={`${NUDGE_HINTS[nd.id] ?? nd.label}. ${NUDGE_FOOT}`}>{nd.label}</button>{/each}
+      {#if mode === 'steps'}<button class="chip ghost" onclick={() => (showLocks = !showLocks)} title="Show settings you can lock so they never change in this step">🔒 Lock settings {locks.filter((l) => stepGenes.some((g) => g.id === l)).length || ''}</button>{/if}
     </div>
     {#if mode === 'steps' && showLocks}
       <div class="locks">
         {#each stepGenes as g (g.id)}
-          <button class="chip" class:locked={locks.includes(g.id)} onclick={() => toggleLock(g.id)}>{locks.includes(g.id) ? '🔒' : '🔓'} {g.label}</button>
+          <button class="chip" class:locked={locks.includes(g.id)} onclick={() => toggleLock(g.id)} title={locks.includes(g.id) ? `${g.label} is locked: it stays the same. Click to unlock` : `${g.label} can change. Click to lock it`}>{locks.includes(g.id) ? '🔒' : '🔓'} {g.label}</button>
         {/each}
       </div>
     {/if}
 
     {#if mode === 'explore'}
-      <div class="moods" aria-hidden="true"><span>Realistic</span><span>In between</span><span>Fantasy ✦</span></div>
+      <div class="moods" aria-hidden="true"><span title={COLUMN_HINTS[0]}>Realistic</span><span title={COLUMN_HINTS[1]}>In between</span><span title={COLUMN_HINTS[2]}>Fantasy ✦</span></div>
     {/if}
     <div class="grid">
       {#each candidates as b, i (gen + ':' + i)}

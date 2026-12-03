@@ -116,18 +116,18 @@
   <div class="modal" role="dialog" aria-label="Big canvas">
     <div class="bar">
       <strong>Test canvas</strong>
-      <label>Size <input type="range" min="2" max="300" bind:value={size} /> <span class="num">{size}px</span></label>
-      <label>Paper <input type="color" bind:value={paperHex} /></label>
-      <button onclick={demo}>▶ Replay demo</button>
-      <label>Speed <input type="range" min="0.25" max="3" step="0.25" bind:value={speed} /></label>
-      <button onclick={reset}>Clear</button>
+      <label title="Brush size in pixels; this is also the size it exports with">Size <input type="range" min="2" max="300" bind:value={size} /> <span class="num">{size}px</span></label>
+      <label title="Paper colour of the test canvas">Paper <input type="color" bind:value={paperHex} /></label>
+      <button onclick={demo} title="Draw the demo stroke again">▶ Replay demo</button>
+      <label title="How fast the demo draws">Speed <input type="range" min="0.25" max="3" step="0.25" bind:value={speed} /></label>
+      <button onclick={reset} title="Wipe the test canvas">Clear</button>
       <span class="grow"></span>
       <button onclick={() => onuse(sized())} title="Make this your brush and keep breeding">Use this brush</button>
-      <button class="primary" onclick={() => onexport(sized())}>Export…</button>
-      <button onclick={onclose} aria-label="Close">✕</button>
+      <button class="primary" onclick={() => onexport(sized())} title="Download this brush for Photoshop">Export…</button>
+      <button onclick={onclose} aria-label="Close" title="Close the test canvas">✕</button>
     </div>
     <div class="area" bind:this={wrap}>
-      <canvas bind:this={el} onpointerdown={onDown} onpointermove={onMove} onpointerup={onUp} onpointercancel={onUp}></canvas>
+      <canvas title="Draw here to test the brush (pen pressure and tilt work)" bind:this={el} onpointerdown={onDown} onpointermove={onMove} onpointerup={onUp} onpointercancel={onUp}></canvas>
     </div>
     <p class="hint">Draw to test at real size. {simulate ? 'Mouse: slow strokes press harder.' : ''} A pen uses its real pressure and tilt.</p>
   </div>

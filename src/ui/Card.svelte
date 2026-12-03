@@ -5,6 +5,7 @@
   import { planDual, planStroke } from '../engine/stroke'
   import { demoPlayer, previewScale, renderScene, type SceneOptions } from './scene'
   import { blit } from './util'
+  import { LABEL_HINT, tagHint } from './hints'
   import { untrack } from 'svelte'
 
   type Props = {
@@ -185,8 +186,8 @@
     onpointercancel={() => { down = false; drawing = false; render() }}
     title="Click to breed from this brush · drag to draw with it"
   ></canvas>
-  {#if current}<span class="badge">Your brush</span>{:else if tag}<span class="badge tag">{tag}</span>{/if}
-  <span class="label">{describe(brush)}</span>
+  {#if current}<span class="badge" title={tagHint(tag, true)}>Your brush</span>{:else if tag}<span class="badge tag" title={tagHint(tag, false)}>{tag}</span>{/if}
+  <span class="label" title={LABEL_HINT}>{describe(brush)}</span>
   <div class="tools">
     {#if onheart}<button class="icon heart" title="I love this one: find what makes it special and explore around that" aria-label="Heart" onclick={onheart}>♥</button>{/if}
     <button class="icon" title="Play the demo" aria-label="Play demo" onclick={play}>▶</button>
@@ -210,13 +211,13 @@
   canvas { display: block; width: 100%; aspect-ratio: 1 / 0.62; cursor: crosshair; touch-action: pan-y; }
   .badge {
     position: absolute; left: 8px; top: 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
-    padding: 2px 8px; border-radius: 99px; background: var(--accent); color: var(--on-accent); pointer-events: none;
+    padding: 2px 8px; border-radius: 99px; background: var(--accent); color: var(--on-accent); cursor: help;
   }
   .icon.heart:hover { color: #ff6b81; }
   .badge.tag { background: rgba(20, 19, 24, 0.62); color: #f3f0ea; font-weight: 500; }
   .label {
     position: absolute; left: 8px; bottom: 6px; max-width: calc(100% - 16px); font-size: 11px; line-height: 1.3;
-    padding: 2px 8px; border-radius: 99px; background: rgba(20, 19, 24, 0.62); color: #f3f0ea; pointer-events: none;
+    padding: 2px 8px; border-radius: 99px; background: rgba(20, 19, 24, 0.62); color: #f3f0ea; cursor: help;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .tools { position: absolute; right: 6px; top: 6px; display: flex; gap: 4px; opacity: 0.0; transition: opacity 0.15s; }
