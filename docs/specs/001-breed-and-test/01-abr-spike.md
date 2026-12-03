@@ -20,3 +20,6 @@ Write a minimal Photoshop brush file from a tip bitmap + diameter + spacing in t
   loaded and painted as expected (screenshot of one stroke per brush). Route chosen:
   native `.abr` v6.2; the PNG / script fallback is not needed. Texture, dual brush and
   colour dynamics keys remain for M2 (waiting for a reference brush from the user).
+- 2026-12-03: Pen test by the user: pressure drives size and opacity on every brush that uses
+  it (Spray stays even, as designed). Confirms the control index for pen pressure (`bVTy` 2).
+  Fade, tilt and direction indices are still unverified.
