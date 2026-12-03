@@ -46,6 +46,8 @@ Newest at the top. Each entry: date, done, next, blockers, spec status.
 - **Then:** the user mistook an active scribble for broken brushes. A new or continued
   brush now always starts on the default stroke, and the reset button is highlighted
   ("✎ Your scribble · ✕ Default stroke").
-- **Next:** the user tries per-card experiments and ♥; tune `PARTNER_TABLE` from that.
+- **Then:** cards run from realistic (left, like real tools) to fantasy (right), three
+  columns with labels, experiments and ♥ kept (decision 0012). 56 unit tests.
+- **Next:** the user tries per-card experiments, ♥ and the realistic-to-fantasy columns; tune `PARTNER_TABLE` from that.
   M2 side-by-side Photoshop check.
 - **Spec status:** 003 done. 002 in progress (export and calibration done, side-by-side check left). 001 in progress. Tickets 01, 02 and 04 done; 03 and 05-09 in progress.

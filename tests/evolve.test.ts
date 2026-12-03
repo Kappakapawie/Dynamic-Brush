@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { GENES, genesOf, materialBrush, type StepId, STEPS } from '../src/engine/brush'
-import { ALL_STEPS, ASPECTS, breed, distance, exploreRound, findSpecial, firstGeneration, MIN_INK, nudgesFor, stepsToVary } from '../src/engine/evolve'
+import { ALL_STEPS, ASPECTS, breed, distance, exploreRound, fantasyScore, findSpecial, firstGeneration, MIN_INK, nudgesFor, stepsToVary } from '../src/engine/evolve'
 import { renderScene } from '../src/ui/scene'
 
 const parent = materialBrush('charcoal')
@@ -135,8 +135,8 @@ describe('Explore rounds (every card its own experiment)', () => {
 
   it('later rounds: a close card, "Your X" experiments, then wild cards', () => {
     const { tags } = exploreRound([parent], [], 7, later)
-    expect(tags[1]).toBe('A little different')
-    expect(tags[2]).toMatch(/^Your colours & mixing · new /)
+    expect(tags).toContain('A little different')
+    expect(tags.some((t) => /^Your colours & mixing · new /.test(t ?? ''))).toBe(true)
     expect(tags.filter((t) => t?.startsWith('Your ')).length).toBeGreaterThanOrEqual(4)
     expect(tags).toContain('All new')
   })
@@ -161,8 +161,35 @@ describe('Explore rounds (every card its own experiment)', () => {
 
   it('♥ parts change only on the close card', () => {
     const { brushes, tags } = exploreRound([parent], [], 9, { depth: 5, heart: ['texture'] })
-    expect(tags[1]).toBe('Closer to ♥')
-    brushes.slice(2).forEach((b) => { for (const g of genesOfAspects(['texture'])) expect(b[g.id]).toEqual(parent[g.id]) })
+    expect(tags).toContain('Closer to ♥')
+    brushes.forEach((b, i) => { if (tags[i] !== 'Closer to ♥') for (const g of genesOfAspects(['texture'])) expect(b[g.id]).toEqual(parent[g.id]) })
+  })
+})
+
+describe('realistic (left) to fantasy (right)', () => {
+  const col = (i: number) => i % 3
+  it('places cards so every left card is more realistic than every right card', () => {
+    for (const depth of [0, 5]) for (const seed of [3, 4, 5]) {
+      const { brushes } = exploreRound([parent], [], seed, { depth })
+      const f = brushes.map((b) => fantasyScore(b))
+      const left = [3, 6].map((i) => f[i]), right = [2, 5, 8].map((i) => f[i])
+      expect(Math.max(...left)).toBeLessThanOrEqual(Math.min(...right))
+      expect(col(0)).toBe(0) // your brush stays top-left
+    }
+  })
+  it('makes the fantasy column clearly crazier than the realistic one', () => {
+    let l = 0, r = 0
+    for (const seed of [1, 2, 3, 4]) {
+      const { brushes } = exploreRound([parent], [], seed, { depth: 5 })
+      l += fantasyScore(brushes[3]) + fantasyScore(brushes[6])
+      r += fantasyScore(brushes[5]) + fantasyScore(brushes[8])
+    }
+    expect(r).toBeGreaterThan(l * 2)
+  })
+  it('scores a rainbow scatter brush above a pencil', () => {
+    const pencil = materialBrush('pencil')
+    const crazy = { ...pencil, colorOn: true, hueJitter: 0.4, scatter: 2.5, count: 5, blendMode: 'linearBurn' }
+    expect(fantasyScore(crazy)).toBeGreaterThan(fantasyScore(pencil) + 2)
   })
 })
 

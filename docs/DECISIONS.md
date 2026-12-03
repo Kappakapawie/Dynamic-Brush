@@ -34,3 +34,6 @@ The user noticed that keeping some parts (shape, texture or motion) and varying 
 
 ## 0011: Every card is its own experiment; ♥ finds what is special
 The user's best rounds came from keeping some parts (Colour + Flow above all) and varying the rest, and they wanted the first rounds to vary a lot and a way to say "more of what makes this one special". So the first three rounds are all wild; later rounds give each card its own keep rule with partner pairings (tagged), prefer lively-looking cards, and ♥ finds the special aspects by ablation and keeps them while the rest explores. Test sheet judged by the user ("gave me the aha"). The plain test strips stay; the colourful underpainting was not better. Replaces the one-part-per-card rounds of 0010; the history tree of 0010 stays.
+
+## 0012: Cards run from realistic (left) to fantasy (right)
+The user asked for the nine brushes to flow from realistic on the left to fantasy and crazy on the right, where realistic means "like real art tools", in three columns, keeping the per-card experiments and ♥. Cards are bred leaning realistic or fantasy and then placed by a fantasy score, so the columns hold even when an experiment can only change a few settings.

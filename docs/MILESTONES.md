@@ -18,7 +18,8 @@
 - Done when: every card in a round is its own experiment (its own keep rule, partner
   pairings, a tag in plain words), the first rounds vary a lot, rounds prefer lively
   brushes, cards show mixing over a colourful underpainting, and ♥ finds what is special
-  about a card and explores around it. Nine cards stay under 300 ms.
+  about a card and explores around it; cards run from realistic (left) to fantasy
+  (right). Nine cards stay under 300 ms.
   Spec: `docs/specs/003-brushes-that-work-for-you.md`.
 - Status: active. Progress (2026-12-03): built (spec 003 done). Left: the user tries it
   and says whether every keep and ♥ give the "aha".

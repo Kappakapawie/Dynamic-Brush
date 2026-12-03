@@ -59,6 +59,17 @@ steps loop (after Flow comes Tip again). In the Motion step, a control that woul
 invisible gets its partner setting moved so it shows (angle control on a round tip gets
 a flatter tip, and so on); the Motion demo stroke tilts the pen so tilt controls show.
 
+**Realistic to fantasy, left to right.** Every Explore round (and Fine-tune and Surprise
+me in Explore) runs from brushes that behave like real art tools on the left to ones that
+go past them on the right. `fantasyScore` adds up what no real tool does: rainbow colour
+shifts, heavy scatter, many dabs per spot, wild jitter, exotic blend/texture/break-up
+modes. While breeding, two cards lean realistic (`tame`: natural ranges, normal modes,
+one colour) and three go fantasy (`craze`: two to four fantasy traits), touching only
+settings the card may vary. Then `placeByFantasy` puts the eight cards in the grid by
+their score: your brush top-left, the two most realistic below it, the three most
+fantastic in the right column. Column labels sit above the grid (hidden below 720 px,
+where the grid has two columns).
+
 **♥ Heart.** Hearting a card picks it and finds what makes it special (`findSpecial`):
 each aspect is set back to the brush it grew from, one at a time, and the aspects whose
 loss changes the tiny look most are special. A line shows them as chips the user can

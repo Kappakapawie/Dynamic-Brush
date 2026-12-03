@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { type Brush, describe, genesOf, MATERIALS, materialBrush, type StepId, STEPS } from '../engine/brush'
-  import { ASPECTS, breed, exploreRound, findSpecial, nudgesFor, stepsToVary } from '../engine/evolve'
+  import { ASPECTS, breed, exploreRound, findSpecial, nudgesFor, placeByFantasy, stepsToVary } from '../engine/evolve'
   import type { Path } from '../engine/path'
   import { hashSeed } from '../engine/random'
   import BigCanvas from './BigCanvas.svelte'
@@ -157,7 +157,10 @@
     }
     const locked = mode === 'steps' ? new Set(locks) : new Set<string>()
     const kids = breed(parents, { step: varySteps, locks: locked, explore: opts.explore, fine: fine && !opts.explore, nudge: opts.nudge, look: lookFor(sceneStep) }, seed)
-    setGeneration(kids, mode === 'explore' ? kids.map((_, i) => (i === 0 ? null : opts.explore ? 'All new' : 'A little different')) : [])
+    if (mode === 'explore') {
+      const placed = placeByFantasy(kids, kids.map((_, i) => (i === 0 ? null : opts.explore ? 'All new' : 'A little different')))
+      setGeneration(placed.brushes, placed.tags)
+    } else setGeneration(kids)
   }
 
   const pick = (i: number) => breedFrom([candidates[i]])
@@ -448,6 +451,9 @@
       </div>
     {/if}
 
+    {#if mode === 'explore'}
+      <div class="moods" aria-hidden="true"><span>Realistic</span><span>In between</span><span>Fantasy ✦</span></div>
+    {/if}
     <div class="grid">
       {#each candidates as b, i (gen + ':' + i)}
         <Card
@@ -536,6 +542,11 @@
   .chip.locked { background: var(--select); color: #111; }
   .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
   @media (max-width: 720px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .moods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 6px 0 6px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .moods span { padding-top: 6px; border-top: 2px solid; border-image: linear-gradient(90deg, var(--line), var(--accent)) 1; }
+  .moods span:nth-child(2) { text-align: center; }
+  .moods span:nth-child(3) { text-align: right; color: var(--accent); }
+  @media (max-width: 720px) { .moods { display: none; } }
   .foot { font-size: 12px; margin-top: 12px; }
   .muted { color: var(--muted); }
 </style>

@@ -59,7 +59,71 @@ export type BreedOptions = {
   lively?: boolean
 }
 
-export type PlanSlot = { steps: StepId[]; strength: number; genes?: string[]; spice?: boolean; enable?: string[] }
+export type PlanSlot = {
+  steps: StepId[]; strength: number; genes?: string[]; spice?: boolean; enable?: string[]
+  /** Lean toward real art tools ('real') or past them ('fantasy'). */
+  mood?: Mood
+}
+export type Mood = 'real' | 'mid' | 'fantasy'
+
+const num = (c: Brush, id: string) => c[id] as number
+const EXOTIC_BLEND = new Set(['colorBurn', 'linearBurn'])
+const EXOTIC_TEXTURE = new Set(['colorDodge', 'colorBurn', 'linearBurn', 'hardMix', 'overlay'])
+const EXOTIC_DUAL = new Set(['colorDodge', 'colorBurn', 'linearBurn', 'hardMix', 'overlay'])
+
+/**
+ * How far a brush goes past what real art tools do (0 = pencil-like). Rainbow colour
+ * shifts, heavy scatter, many dabs per spot, wild jitter and exotic modes all add up.
+ * Used to place cards from realistic (left) to fantasy (right).
+ */
+export function fantasyScore(b: Brush): number {
+  let f = 0
+  if (b.colorOn) f += (num(b, 'hueJitter') / 0.5) * 1.5 + num(b, 'satJitter') * 0.5 + num(b, 'briJitter') * 0.4 + num(b, 'fgbgJitter') * 0.3 + Math.abs(num(b, 'purity')) * 0.3
+  f += (num(b, 'scatter') / 3) * 1.2 + ((num(b, 'count') - 1) / 5) * 0.6 + num(b, 'sizeJitter') * 0.4 + num(b, 'angleJitter') * 0.5 + num(b, 'roundJitter') * 0.3
+  if (b.flipXJitter) f += 0.15
+  if (b.flipYJitter) f += 0.15
+  if (EXOTIC_BLEND.has(b.blendMode as string)) f += 0.4
+  if (b.grainOn && EXOTIC_TEXTURE.has(b.grainMode as string)) f += 0.4
+  if (b.grainOn && b.grainInvert) f += 0.2
+  if (b.dualOn) f += 0.3 + (num(b, 'dualScatter') / 2) * 0.3 + (EXOTIC_DUAL.has(b.dualMode as string) ? 0.3 : 0)
+  if (num(b, 'spacing') > 0.5) f += 0.3
+  f += num(b, 'opacityJitter') * 0.3 + num(b, 'flowJitter') * 0.2
+  return f
+}
+
+/** Pull a brush toward what a real tool does (only genes the card may vary). */
+function tame(c: Brush, genes: Gene[]) {
+  const may = new Set(genes.map((g) => g.id))
+  const cap = (id: string, hi: number) => { if (may.has(id)) c[id] = Math.min(num(c, id), hi) }
+  cap('hueJitter', 0.02); cap('satJitter', 0.15); cap('briJitter', 0.15); cap('fgbgJitter', 0.3)
+  if (may.has('purity')) c.purity = Math.max(-0.2, Math.min(0.2, num(c, 'purity')))
+  cap('scatter', 0.35); cap('count', 2); cap('countJitter', 0.2); cap('sizeJitter', 0.3); cap('angleJitter', 0.15); cap('roundJitter', 0.2)
+  cap('spacing', 0.3); cap('dualScatter', 0.8); cap('opacityJitter', 0.2); cap('flowJitter', 0.2)
+  if (may.has('flipXJitter')) c.flipXJitter = false
+  if (may.has('flipYJitter')) c.flipYJitter = false
+  if (may.has('blendMode') && EXOTIC_BLEND.has(c.blendMode as string)) c.blendMode = 'multiply'
+  if (may.has('grainMode') && EXOTIC_TEXTURE.has(c.grainMode as string)) c.grainMode = 'height'
+  if (may.has('grainInvert')) c.grainInvert = false
+  if (may.has('dualMode') && EXOTIC_DUAL.has(c.dualMode as string)) c.dualMode = 'multiply'
+}
+
+/** Push a brush past what real tools do: a random handful of fantasy traits (only genes the card may vary). */
+function craze(c: Brush, genes: Gene[], r: Rng) {
+  const may = new Set(genes.map((g) => g.id))
+  const set = (id: string, v: Brush[string]) => { if (may.has(id)) c[id] = v }
+  const traits = [
+    () => { set('colorOn', true); set('hueJitter', 0.15 + r.next() * 0.35); set('satJitter', 0.4 + r.next() * 0.6); set('colorPerTip', true) },
+    () => { set('scatter', 1 + r.next() * 2); set('count', 3 + r.int(4)); set('bothAxes', true) },
+    () => { set('sizeJitter', 0.5 + r.next() * 0.5); set('angleJitter', 0.5 + r.next() * 0.5); set('flipXJitter', true) },
+    () => { set('blendMode', r.pick([...EXOTIC_BLEND])) },
+    () => { set('grainMode', r.pick([...EXOTIC_TEXTURE])) },
+    () => { set('dualOn', true); set('dualScatter', 1 + r.next()); set('dualMode', r.pick([...EXOTIC_DUAL])) },
+    () => { set('colorOn', true); set('fgbgJitter', 0.6 + r.next() * 0.4); set('briJitter', 0.3 + r.next() * 0.4) },
+  ]
+  // two to four traits, so fantasy cards are crazy in different ways
+  const n = 2 + r.int(3)
+  for (let k = 0; k < n; k++) r.pick(traits)()
+}
 
 /**
  * Settings that make a motion control visible at all: a control on angle or roundness does
@@ -261,6 +325,8 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
       const c = child(parents, slotGenes, strength, nudge, slotSteps, locks, r)
       if (slot && !slot.genes) for (const id of ENABLERS[slotSteps.length === 1 ? slotSteps[0] : ''] ?? []) if (!locks.has(id)) c[id] = true
       if (slot?.spice) spice(c, slotGenes, r)
+      if (slot?.mood === 'real') tame(c, slotGenes)
+      else if (slot?.mood === 'fantasy') craze(c, slotGenes, r)
       for (const id of slot?.enable ?? []) if (slotGenes.some((g) => g.id === id)) c[id] = true
       const cLook = opts.look?.(c)
       let d = Math.min(...out.map((o, j) => (looks && cLook ? pixelDistance(looks[j], cLook) : distance(o, c, slotGenes))))
@@ -418,8 +484,29 @@ export function exploreRound(parents: Brush[], kept: readonly string[], seed: nu
     }
     while (plan.length < 8) wild(heart.length ? 'New around ♥' : 'All new')
   }
+  // two cards lean realistic, three stay in between, three go fantasy (spread over the plan)
+  MOODS.forEach((m, k) => { if (plan[k]) plan[k].mood = m })
   const brushes = breed(parents, { step: ALL_STEPS.filter((st) => genesOf(st).some((g) => allFree.includes(g.id))), plan, look: opts.look, nudge: opts.nudge, lively: opts.lively ?? true }, seed)
-  return { brushes, tags: [null, ...tags] }
+  return placeByFantasy(brushes, [null, ...tags])
+}
+
+/** Moods for the eight new cards, in plan order (close card first, wild ones last). */
+const MOODS: Mood[] = ['real', 'real', 'mid', 'mid', 'mid', 'fantasy', 'fantasy', 'fantasy']
+
+/**
+ * Grid positions (row by row, 3 columns) from realistic to fantasy: your brush stays
+ * top-left; the left column gets the two most realistic cards, the right column the
+ * three most fantastic.
+ */
+export const COLUMN_ORDER = [3, 6, 1, 4, 7, 2, 5, 8]
+
+/** Put the eight new cards into the grid so they run from realistic (left) to fantasy (right). */
+export function placeByFantasy(brushes: Brush[], tags: (string | null)[]): { brushes: Brush[]; tags: (string | null)[] } {
+  if (brushes.length !== 9) return { brushes, tags }
+  const order = brushes.slice(1).map((b, k) => ({ b, t: tags[k + 1], f: fantasyScore(b) })).sort((a, b) => a.f - b.f)
+  const outB = [brushes[0]], outT: (string | null)[] = [tags[0]]
+  order.forEach((x, k) => { outB[COLUMN_ORDER[k]] = x.b; outT[COLUMN_ORDER[k]] = x.t })
+  return { brushes: outB, tags: outT }
 }
 
 /**
