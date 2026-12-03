@@ -126,10 +126,11 @@
     playTokens = playTokens.map((t) => t + 1)
   }
 
+  let naming = $state<string | null>(null)
   function saveCurrent() {
-    const name = prompt('Name this brush', `Brush ${saved.length + 1}`)
-    if (!name) return
+    const name = (naming ?? '').trim() || `Brush ${saved.length + 1}`
     saved = [{ id: crypto.randomUUID(), name, brush: $state.snapshot(candidates[0]) as Brush, stepIdx, savedAt: Date.now() }, ...saved]
+    naming = null
   }
 
   function resume(s: Saved) {
@@ -238,7 +239,15 @@
         {#if selected.length >= 2}<button class="primary" onclick={cross}>Cross {selected.length}</button>{/if}
         <button onclick={playAll}>▶ Play all</button>
         {#if scribble.length}<button onclick={() => (scribble = [])}>Default stroke</button>{/if}
-        <button onclick={saveCurrent}>Save</button>
+        {#if naming === null}
+          <button onclick={() => (naming = `Brush ${saved.length + 1}`)}>Save</button>
+        {:else}
+          <form class="save" onsubmit={(e) => { e.preventDefault(); saveCurrent() }}>
+            <input id="save-name" bind:value={naming} aria-label="Brush name" />
+            <button class="primary" type="submit">Save</button>
+            <button type="button" onclick={() => (naming = null)} aria-label="Cancel">✕</button>
+          </form>
+        {/if}
         {#if stepIdx < STEPS.length - 1}<button onclick={() => gotoStep(stepIdx + 1)}>Next step →</button>{/if}
         <button class="primary" onclick={() => (exporting = candidates[0])}>Done · Export</button>
       </div>
@@ -322,6 +331,8 @@
   .breed { padding: 10px 18px 24px; max-width: 1400px; margin: 0 auto; }
   .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin: 6px 0 8px; }
   .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .save { display: flex; gap: 4px; }
+  .save input { width: 130px; }
   .nudges, .locks { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .chip { border-radius: 99px; padding: 4px 12px; font-size: 13px; }
   .chip.ghost { background: transparent; }

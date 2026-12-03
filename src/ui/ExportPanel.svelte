@@ -46,6 +46,7 @@
         Photoshop and use Edit → Define Pattern, then pick it under Brush Settings → Texture.
       </p>
     {/if}
+    <p class="note">Nothing downloads? Some preview pages block downloads; run the app locally (see README).</p>
     <p class="note">If the .abr won't open, the PNG tip still works: open it, Edit → Define Brush Preset.</p>
     <div class="row end"><button onclick={onclose}>Close</button></div>
   </div>
