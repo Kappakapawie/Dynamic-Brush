@@ -44,14 +44,14 @@ function mutateGene(g: Gene, v: Brush[string], strength: number, r: Rng): Brush[
     case 'num':
     case 'int': {
       const span = g.max! - g.min!
-      return clampGene(g, (v as number) + r.gauss() * strength * span * 0.35)
+      return clampGene(g, (v as number) + r.gauss() * strength * span * 0.45)
     }
     case 'seed':
-      return r.next() < strength * 0.6 ? r.int(99999) : v
+      return r.next() < strength * 0.8 ? r.int(99999) : v
     case 'bool':
       return r.next() < strength * 0.3 ? !v : v
     case 'enum':
-      return r.next() < strength * 0.35 ? r.pick(g.options!) : v
+      return r.next() < strength * 0.55 ? r.pick(g.options!) : v
   }
 }
 
@@ -82,7 +82,7 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
       }
     }
     // mutation: each gene changes with a probability that rises with strength
-    const pGene = 0.25 + 0.45 * opts.strength
+    const pGene = 0.3 + 0.55 * opts.strength
     let changed = false
     for (const g of genes) {
       if (r.next() < pGene) {
