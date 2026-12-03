@@ -40,11 +40,20 @@ export function rng(seed: number): Rng {
 
 /** Combine numbers into one 32-bit seed. */
 export function hashSeed(...parts: number[]): number {
-  let h = 2166136261 >>> 0
+  let h = 0x9e3779b9
   for (const p of parts) {
-    h ^= Math.floor(p) >>> 0
-    h = Math.imul(h, 16777619) >>> 0
-    h ^= h >>> 13
+    h = Math.imul(h ^ (Math.floor(p) | 0), 0x85ebca6b)
+    h = fmix(h + 0x27d4eb2f)
   }
   return h >>> 0
+}
+
+/** murmur3 finaliser: every input bit affects every output bit. */
+function fmix(h: number): number {
+  h ^= h >>> 16
+  h = Math.imul(h, 0x85ebca6b)
+  h ^= h >>> 13
+  h = Math.imul(h, 0xc2b2ae35)
+  h ^= h >>> 16
+  return h
 }
