@@ -117,3 +117,14 @@ pixel for pixel (backlog, needs reference strokes).
   not seem to change between brushes; waiting for screenshots of the Texture and Dual
   Brush panels to see which mode Photoshop shows. Even width is expected: the modes file
   turns size pressure off so the modes are easier to compare (not said to the user up front).
+- 2026-12-03: Panel screenshots from the user: #6 shows Texture Mode "Color Burn", #7 "Linear
+  Burn", #10 "Linear Height" (with #9 "Height" earlier), depth 85%, scale 150%, each tip
+  off, as written. So the enums `CBrn`, `linearBurn`, `linearHeight`, `Hght` are right.
+  #11 (dual multiply) paints with ragged, broken edges in Photoshop's preview: the dual
+  tip works. Photoshop's thumbnails (white paint) vs our `modes-preview.png` (black paint):
+  texture shows in both for multiply, subtract, darken, linear burn; solid in both for
+  overlay, colour dodge, colour burn, hard mix; Height and Linear Height are solid in
+  Photoshop but slightly textured in ours. Dual: broken in both for multiply, darken,
+  linear burn; solid in both for overlay, colour dodge, colour burn; hard mix and linear
+  height are solid in Photoshop, broken in ours. Still open: angle control index, colour
+  jitter and fade/tilt strokes.
