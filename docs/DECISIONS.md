@@ -52,3 +52,6 @@ The artifact viewer blocks a page's own downloads and only lets it offer common 
 
 ## 0017: Pushes are switches, colours stay visible
 The user found the Push menu confusing (one push at a time) and didn't want colours hidden in a menu. Pushes became chips like Steer: several can be on, opposites exclude each other, and they stay on round after round, like Keep and Work on. Colours moved to an always-visible row under the top bar, and Done · Export sits with My brushes and New.
+
+## 0018: A palette holds several brush colours
+The user wanted palettes to offer new brush colours. Each palette keeps one second colour and paper and gets four brush colours; clicking the active palette again, or Shuffle, moves through them, so one mood can be tried with different brush colours before moving on.

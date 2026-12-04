@@ -16,7 +16,8 @@ Newest at the top. Each entry: date, done, next, blockers, spec status.
 - **Then:** after the user's feedback, Push became switch chips (several at once, opposites
   exclusive, they stay on) and colours an always-visible row; Done · Export grouped with My
   brushes and New (decision 0017). 65 tests. Then a 🔀 Shuffle toggle at the start of the colour
-  row loops through the palettes.
+  row loops through the palettes; each palette now has four brush colours (click it again, or
+  Shuffle, for the next; decision 0018). 69 tests.
 
 ## 2026-12-03
 

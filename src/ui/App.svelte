@@ -12,7 +12,7 @@
   import { renderScene } from './scene'
   import { blit, hexToRgb } from './util'
   import { ASPECT_HINTS, COLUMN_HINTS, NUDGE_FOOT, NUDGE_HINTS } from './hints'
-  import { nextTheme, randomTheme, SHUFFLE_MS, type Theme, THEMES } from './themes'
+  import { clickTheme, type Colours, nextColours, randomTheme, SHUFFLE_MS, type Theme, themeOf, THEMES } from './themes'
 
   type Mode = 'explore' | 'steps'
   /** One snapshot in the undo tree: a round of nine, and everything needed to return to it. */
@@ -360,17 +360,19 @@
   let shuffle = $state(false)
   $effect(() => {
     if (!shuffle) return
-    const t = setInterval(() => applyTheme(nextTheme(fgHex, bgHex, paperHex)), SHUFFLE_MS)
+    const t = setInterval(() => applyTheme(nextColours(colours())), SHUFFLE_MS)
     return () => clearInterval(t)
   })
-  const pickTheme = (t: Theme) => { shuffle = false; applyTheme(t) }
+  const colours = (): Colours => ({ fg: fgHex, bg: bgHex, paper: paperHex })
+  const pickTheme = (t: Theme) => { shuffle = false; applyTheme(t.brushes.length ? clickTheme(t, colours()) : t) }
+  const activeTheme = $derived(themeOf({ fg: fgHex, bg: bgHex, paper: paperHex }))
 
-  function applyTheme(t: Theme) {
+  function applyTheme(t: Colours) {
     fgHex = t.fg
     bgHex = t.bg
     paperHex = t.paper
   }
-  const isTheme = (t: Theme) => fgHex.toLowerCase() === t.fg && bgHex.toLowerCase() === t.bg && paperHex.toLowerCase() === t.paper
+  const isTheme = (t: Theme) => activeTheme?.theme.id === t.id
 
   /** Draws a material's sample stroke into a start-screen canvas. */
   function materialPreview(node: HTMLCanvasElement, id: string) {
@@ -401,16 +403,16 @@
     <label title="Second colour: used when the colour mixes along the stroke, for the test strip and the second stroke (Photoshop's background colour)"><input type="color" bind:value={bgHex} /> Second</label>
     <label title="Paper: the colour you paint on"><input type="color" bind:value={paperHex} /> Paper</label>
     <span class="sep" aria-hidden="true"></span>
-    <button class="shuffle" class:on={shuffle} aria-pressed={shuffle} onclick={() => { shuffle = !shuffle; if (shuffle) applyTheme(nextTheme(fgHex, bgHex, paperHex)) }} title={shuffle ? 'Shuffling through the colour palettes. Click to stop on this one' : `Shuffle: loop through the colour palettes, a new one every ${SHUFFLE_MS / 1000} s`}>🔀 Shuffle</button>
+    <button class="shuffle" class:on={shuffle} aria-pressed={shuffle} onclick={() => { shuffle = !shuffle; if (shuffle) applyTheme(nextColours(colours())) }} title={shuffle ? 'Shuffling through the palettes and their brush colours. Click to stop on this one' : `Shuffle: loop through every palette and each of its brush colours, a new one every ${SHUFFLE_MS / 1000} s`}>🔀 Shuffle</button>
     <span class="themes" title="Colour themes: one click sets the brush colour, second colour and paper">
       {#each THEMES as t (t.id)}
-        <button class="theme" class:on={isTheme(t)} data-theme={t.id} aria-label={t.name} onclick={() => pickTheme(t)} title={`${t.name}: ${t.hint}`}>
-          <span class="sw" style:background={t.paper}><i style:background={t.fg}></i><i style:background={t.bg}></i></span>
+        <button class="theme" class:on={isTheme(t)} data-theme={t.id} aria-label={t.name} onclick={() => pickTheme(t)} title={`${t.name}: ${t.hint}. ${isTheme(t) ? `Click again for its next brush colour (${activeTheme!.k + 1} of ${t.brushes.length})` : `${t.brushes.length} brush colours: click again to try the next`}`}>
+          <span class="sw" style:background={t.paper}><i style:background={isTheme(t) ? fgHex : t.fg}></i><i style:background={t.bg}></i></span>
         </button>
       {/each}
       <button class="theme" onclick={() => pickTheme(randomTheme(Date.now() & 0xffff))} title="Surprise colours: a random colour pair that goes together">🎲</button>
     </span>
-    <span class="themename muted">{THEMES.find(isTheme)?.name ?? 'Your colours'}</span>
+    <span class="themename muted">{#if activeTheme}{activeTheme.theme.name} <span class="dots" style:background={activeTheme.theme.paper} title="Brush colours in this palette: click the palette again for the next">{#each activeTheme.theme.brushes as b, k (b)}<i class:on={k === activeTheme.k} style:background={b}></i>{/each}</span>{:else}Your colours{/if}</span>
     <label class="check" title="Plain: one stroke on plain paper, without the colour strips and the second stroke"><input type="checkbox" bind:checked={plain} /> Plain paper</label>
   </section>
 {/snippet}
@@ -635,7 +637,10 @@
   .colourrow label { display: flex; gap: 6px; align-items: center; color: var(--muted); }
   .colourrow .sep { width: 1px; height: 20px; background: var(--line); }
   .colourrow .check { margin-left: auto; }
-  .themename { font-size: 12px; min-width: 80px; }
+  .themename { font-size: 12px; min-width: 80px; display: inline-flex; align-items: center; gap: 6px; }
+  .dots { display: inline-flex; gap: 4px; padding: 3px 5px; border-radius: 99px; border: 1px solid var(--line); }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; display: block; opacity: 0.45; }
+  .dots i.on { opacity: 1; box-shadow: 0 0 0 2px var(--accent); }
   .check { display: flex; gap: 8px; align-items: center; font-size: 13px; }
   .themes { display: flex; flex-wrap: wrap; gap: 4px; }
   .theme { display: inline-flex; align-items: center; padding: 2px; border-radius: 99px; font-size: 13px; min-width: 30px; justify-content: center; }

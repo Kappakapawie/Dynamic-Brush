@@ -122,7 +122,10 @@ The breeding screen puts the nine cards first: on a laptop all nine fit without 
 (the card board shrinks with the window height). The top bar holds Back, History, the
 scribble reset, Surprise me, Save, and one group of My brushes, New and Done · Export. Under
 it an always-visible colour row: Brush, Second and Paper pickers, 🔀 Shuffle (loops through the
-palettes every `SHUFFLE_MS`, 3 s, until switched off or a colour is picked), the themes as swatch
+palettes every `SHUFFLE_MS`, 3 s, until switched off or a colour is picked), the themes.
+Each palette has one second colour and paper and four brush colours (`brushes`): clicking an
+active palette moves to its next brush colour, dots next to the palette name show which one is
+on, and Shuffle steps through every brush colour of a palette before the next palette. Then as swatch
 buttons (name on hover, the active theme's name next to them), 🎲 and Plain paper. A side
 panel holds the steering:
 

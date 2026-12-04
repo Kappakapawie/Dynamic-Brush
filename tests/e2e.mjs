@@ -55,13 +55,20 @@ try {
   if ((await pixels(1)) === plainBefore) fail('theme: cards did not change colour')
   if (shots) await page.screenshot({ path: `${shots}/1b-theme.png` })
   await page.locator('.theme[data-theme="ink"]').click()
-  // shuffle loops through the palettes until a palette is picked
+  // a palette holds several brush colours: clicking it again moves to the next one
+  const brushColour = () => page.locator('.colourrow input[type=color]').first().inputValue()
+  const ink1 = await brushColour()
+  await page.locator('.theme[data-theme="ink"]').click()
+  const ink2 = await brushColour()
+  if (ink1 === ink2) fail('palette: clicking the active palette again did not change the brush colour')
+  if (!(await page.locator('.themename').innerText()).includes('Ink')) fail('palette: left the palette when picking its next brush colour')
+  // shuffle loops through the palettes and their brush colours until a palette is picked
   await page.locator('.shuffle').click()
-  const name1 = await page.locator('.themename').innerText()
+  const c1 = await brushColour()
   await page.waitForTimeout(3300)
-  const name2 = await page.locator('.themename').innerText()
-  if (name1 === name2) fail(`shuffle: palette did not change (${name1})`)
-  console.log('shuffle:', name1, '→', name2)
+  const c2 = await brushColour()
+  if (c1 === c2) fail(`shuffle: brush colour did not change (${c1})`)
+  console.log('shuffle:', c1, '→', c2)
   await page.locator('.theme[data-theme="ink"]').click()
   if ((await page.locator('.shuffle').getAttribute('aria-pressed')) !== 'false') fail('shuffle: picking a theme did not stop it')
   // pushes: switch on several at once, an opposite switches its partner off, they act on the next round
