@@ -56,6 +56,8 @@ export function describe(b: Brush): string {
   const parts = [`${TIP_NAMES[b.tipForm as string] ?? 'Custom'} tip`]
   if (b.grainOn) parts.push(`${GRAIN_NAMES[b.grainType as string] ?? 'textured'} texture`)
   const traits: string[] = []
+  const wet = (b.wetness as number) || 0
+  if (wet >= 0.15) traits.push(wet >= 0.85 ? 'very wet' : wet >= 0.5 ? 'wet paint' : 'firm paint')
   if (b.dualOn) traits.push('broken edges')
   if ((b.scatter as number) > 0.5 || (b.count as number) > 2) traits.push('scattered')
   if ((b.spacing as number) > 0.6) traits.push('dotted')
@@ -203,6 +205,7 @@ export const GENES: Gene[] = [
   num('flowJitter', 'flow', 'Flow jitter', 0, 1, 0),
   bool('wetEdges', 'flow', 'Wet edges', false), // ps: Wtdg
   choice('blendMode', 'flow', 'Blend mode', BLEND_MODES, 'normal'),
+  num('wetness', 'flow', 'Wetness', 0, 1, 0), // spec 005: 0 dry (paints over) .. 1 very wet (blends into the paint under it); ps: Mixer Brush
 ]
 
 export const GENE_BY_ID: Record<string, Gene> = Object.fromEntries(GENES.map((g) => [g.id, g]))

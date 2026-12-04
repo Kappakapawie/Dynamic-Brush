@@ -100,7 +100,7 @@ export function renderScene(b: Brush, seed: number, o: SceneOptions): Canvas {
   const c = sceneBase(o)
   const scale = o.scale ?? previewScale(b, o.h)
   for (const st of planScene(b, seed, o)) {
-    const sb = new StrokeBuffer(c.w, c.h, b, { fg: st.fg, bg: st.bg, scale, draft: o.draft })
+    const sb = new StrokeBuffer(c.w, c.h, b, { fg: st.fg, bg: st.bg, scale, draft: o.draft, under: c, paper: o.paper })
     sb.addDual(st.dual)
     sb.add(st.dabs)
     sb.compositeOnto(c)
@@ -132,7 +132,7 @@ export function demoPlayer(b: Brush, seed: number, o: SceneOptions) {
       let out = copyCanvas(done)
       while (idx < strokes.length) {
         const st = strokes[idx]
-        if (!buf) { buf = new StrokeBuffer(o.w, o.h, b, { fg: st.fg, bg: st.bg, scale }); buf.addDual(st.dual) }
+        if (!buf) { buf = new StrokeBuffer(o.w, o.h, b, { fg: st.fg, bg: st.bg, scale, under: done, paper: o.paper }); buf.addDual(st.dual) }
         const target = Math.min(st.dabs.length, want - before)
         if (target > buf.stamped) buf.add(st.dabs.slice(buf.stamped, target))
         out = copyCanvas(done)

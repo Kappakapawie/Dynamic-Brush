@@ -227,7 +227,7 @@ try {
   await page.goto(page.url())
   await page.getByRole('button', { name: 'New', exact: true }).click()
   const names = await page.getByTestId('material').locator('strong').allInnerTexts()
-  if (names.length !== 9 || !names.includes('Texture') || names.some((n) => /Bark|Stone|Crosshatch/.test(n))) fail(`start screen materials: ${names.join(', ')}`)
+  if (names.length !== 10 || !names.includes('Texture') || !names.includes('Oil') || names.some((n) => /Bark|Stone|Crosshatch/.test(n))) fail(`start screen materials: ${names.join(', ')}`)
   await page.getByTestId('material').filter({ hasText: 'Ink' }).first().click()
   await page.waitForTimeout(300)
   for (let round = 0; round < 5; round++) {
@@ -244,6 +244,14 @@ try {
   if (charLabels.some((l) => !/^(Grainy|Torn) tip/.test(l))) fail(`Charcoal: every card needs a grainy or torn tip: ${charLabels.join(' | ')}`)
   if (shots) await page.screenshot({ path: `${shots}/5-become.png` })
   console.log('materials: ink kept 5 rounds; became charcoal')
+  // spec 005: Become Oil makes every card wet paint
+  await page.locator('.become[data-material="oil"]').click()
+  await page.waitForTimeout(400)
+  if (!(await page.locator('header .mat').innerText()).includes('Oil')) fail('Become Oil did not change the material')
+  const oilLabels = await page.locator('[data-testid=card] .label').allInnerTexts()
+  if (oilLabels.some((l) => !/firm paint|wet paint|very wet/.test(l))) fail(`Oil: every card should be wet paint: ${oilLabels.join(' | ')}`)
+  if (shots) await page.screenshot({ path: `${shots}/6-oil.png` })
+  console.log('oil: every card is wet paint')
   if (errors.length) fail('console errors:\n' + errors.join('\n'))
   else console.log('no console errors')
 } finally {

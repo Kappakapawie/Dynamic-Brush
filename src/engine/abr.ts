@@ -241,6 +241,7 @@ export function presetDescriptor(e: AbrEntry, ids: PresetIds): DescValue {
   const id = ids.tip
   const b = e.brush
   const fade = Math.round(n(b, 'fadeSteps'))
+  const wet = (n(b, 'wetness') || 0) > 0 ? n(b, 'wetness') : 0 // spec 005: a wet brush exports as a Mixer Brush
   const scatterOn = n(b, 'scatter') > 0 || n(b, 'count') > 1 || n(b, 'countJitter') > 0
   const items: [string, DescValue][] = [
     ['Nm  ', text(e.name)],
@@ -318,9 +319,10 @@ export function presetDescriptor(e: AbrEntry, ids: PresetIds): DescValue {
     ['Rpt ', bool(on(b, 'buildUp'))],
     ['useBrushSize', bool(true)],
     ['useBrushPose', bool(false)],
-    ['toolOptions', obj('PbTl', [
+    ['toolOptions', obj(wet > 0 ? 'MixB' : 'PbTl', [
       ['brushPreset', bool(true)],
       ['flow', long(pct(n(b, 'flow')))],
+      ...(wet > 0 ? mixerKeys(wet) : []),
       ['Smoo', long(0)],
       ['Md  ', blend(s(b, 'blendMode'))],
       ['Opct', long(pct(n(b, 'opacity')))],
@@ -334,9 +336,34 @@ export function presetDescriptor(e: AbrEntry, ids: PresetIds): DescValue {
       ['usePressureOverridesSize', bool(false)],
       ['usePressureOverridesOpacity', bool(false)],
       ['useLegacy', bool(false)],
+      ...(wet > 0 ? ([
+        ['autoFill', bool(true)], // load the brush after each stroke
+        ['autoClean', bool(true)], // clean the brush after each stroke
+        ['loadSolidColorOnly', bool(true)],
+        ['sampleAllLayers', bool(true)],
+      ] as [string, DescValue][]) : []),
     ])],
   )
   return obj('brushPreset', items)
+}
+
+/**
+ * Wetness (spec 005) as Photoshop's Mixer Brush settings, along Photoshop's own named
+ * combinations: dry (Wet 0, Mix 0), moist (10, 50), wet (50, 50), very wet (100, 100); Load 50.
+ * Keys and types as in a Mixer Brush preset saved from Photoshop (class MixB).
+ */
+export function mixerSettings(w: number): { wet: number; load: number; mix: number } {
+  const at = [[0, 0, 0], [0.35, 10, 50], [0.7, 50, 50], [1, 100, 100]]
+  const x = Math.min(1, Math.max(0, w))
+  let k = 0
+  while (k < at.length - 2 && x > at[k + 1][0]) k++
+  const [x0, w0, m0] = at[k], [x1, w1, m1] = at[k + 1]
+  const t = (x - x0) / (x1 - x0)
+  return { wet: Math.round(w0 + (w1 - w0) * t), load: 50, mix: Math.round(m0 + (m1 - m0) * t) }
+}
+function mixerKeys(w: number): [string, DescValue][] {
+  const m = mixerSettings(w)
+  return [['wetness', doub(m.wet)], ['dryness', doub(m.load)], ['mix', doub(m.mix)]] // ps names Load "dryness"
 }
 
 /** Our grain tile paints at 1.5 x its 128 px per brush pixel (raster.ts), so 100% grain scale = 150%. */

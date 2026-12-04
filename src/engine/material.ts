@@ -8,7 +8,8 @@
  * stay crisp and solid; pencil and charcoal show the paper's tooth (charcoal soft and dark,
  * pencil hard and fine); chalk is dry, broken and follows the stroke; dry brush skims the
  * paper so it shows through, with bristle streaks; gouache is opaque, matte and crisp;
- * watercolour is transparent with wet edges; spray is a soft scattered build-up of dots.
+ * watercolour is transparent with wet edges; spray is a soft scattered build-up of dots; oil
+ * is thick and opaque and blends wet-into-wet with the paint under it (spec 005).
  */
 import { type Brush, clampGene, defaultBrush, GENE_BY_ID, type GeneValue } from './brush'
 
@@ -24,7 +25,7 @@ export const MATERIALS: Material[] = [
     signature: {
       tipForm: ['round'], tipHardness: [0.85, 1], tipRoughness: [0, 0.15], tipPorosity: [0, 0.1],
       flow: [0.9, 1], opacity: [0.9, 1], sizeControl: ['pressure'], wetEdges: false,
-      scatter: [0, 0.1], count: [1, 1], spacing: [0.02, 0.12], dualOn: false, angleJitter: [0, 0.1],
+      scatter: [0, 0.1], count: [1, 1], spacing: [0.02, 0.12], dualOn: false, angleJitter: [0, 0.1], wetness: [0, 0],
       opacityControl: ['off'], opacityJitter: [0, 0.1], flowJitter: [0, 0.1],
     },
   },
@@ -36,7 +37,7 @@ export const MATERIALS: Material[] = [
     },
     signature: {
       tipForm: ['grainy'], tipHardness: [0.75, 0.95], grainOn: true, grainDepth: [0.5, 1],
-      opacityControl: ['pressure'], scatter: [0, 0.1], count: [1, 1], wetEdges: false, spacing: [0.02, 0.2],
+      opacityControl: ['pressure'], scatter: [0, 0.1], count: [1, 1], wetEdges: false, spacing: [0.02, 0.2], wetness: [0, 0],
     },
   },
   {
@@ -47,7 +48,7 @@ export const MATERIALS: Material[] = [
     },
     signature: {
       tipForm: ['grainy', 'torn'], tipHardness: [0.3, 0.6], tipRoughness: [0.4, 0.8], grainOn: true,
-      grainDepth: [0.5, 1], opacityControl: ['pressure'], wetEdges: false, scatter: [0, 0.25], count: [1, 2],
+      grainDepth: [0.5, 1], opacityControl: ['pressure'], wetEdges: false, scatter: [0, 0.25], count: [1, 2], wetness: [0, 0],
     },
   },
   {
@@ -58,7 +59,7 @@ export const MATERIALS: Material[] = [
     },
     signature: {
       tipForm: ['torn'], tipRoughness: [0.5, 0.9], tipPorosity: [0.3, 0.7], grainOn: true,
-      angleControl: ['direction'], wetEdges: false, scatter: [0, 0.4], count: [1, 2],
+      angleControl: ['direction'], wetEdges: false, scatter: [0, 0.4], count: [1, 2], wetness: [0, 0],
     },
   },
   {
@@ -69,7 +70,7 @@ export const MATERIALS: Material[] = [
     },
     signature: {
       tipForm: ['bristly'], roundness: [0.3, 0.7], angleControl: ['direction'], grainOn: true,
-      grainDepth: [0.4, 1], tipPorosity: [0.3, 1], wetEdges: false, scatter: [0, 0.3],
+      grainDepth: [0.4, 1], tipPorosity: [0.3, 1], wetEdges: false, scatter: [0, 0.3], wetness: [0, 0],
     },
   },
   {
@@ -79,7 +80,7 @@ export const MATERIALS: Material[] = [
       grainOn: true, grainType: 'canvas', grainMode: 'multiply', grainDepth: 0.3, colorOn: true, briJitter: 0.08, opacity: 0.95,
     },
     signature: {
-      tipForm: ['splotch', 'round'], tipHardness: [0.5, 0.8], opacity: [0.85, 1], flow: [0.5, 0.85], wetEdges: false, scatter: [0, 0.15], dualOn: false,
+      tipForm: ['splotch', 'round'], tipHardness: [0.5, 0.8], opacity: [0.85, 1], flow: [0.5, 0.85], wetEdges: false, scatter: [0, 0.15], dualOn: false, wetness: [0, 0.5],
     },
   },
   {
@@ -89,7 +90,7 @@ export const MATERIALS: Material[] = [
       grainOn: true, grainType: 'watercolour', grainMode: 'multiply', grainDepth: 0.5, colorOn: true, fgbgJitter: 0.3, colorPerTip: false,
     },
     signature: {
-      tipForm: ['splotch'], tipHardness: [0, 0.4], flow: [0.2, 0.45], opacity: [0.3, 0.85], wetEdges: true, scatter: [0, 0.15], dualOn: false,
+      tipForm: ['splotch'], tipHardness: [0, 0.4], flow: [0.2, 0.45], opacity: [0.3, 0.85], wetEdges: true, scatter: [0, 0.15], dualOn: false, wetness: [0, 0.8],
     },
   },
   {
@@ -100,7 +101,17 @@ export const MATERIALS: Material[] = [
     },
     signature: {
       tipHardness: [0, 0.3], tipPorosity: [0.6, 1], scatter: [0.8, 3], bothAxes: true, count: [2, 6], buildUp: true, flow: [0.05, 0.5],
-      scatterControl: ['off', 'pressure', 'tilt'], wetEdges: false,
+      scatterControl: ['off', 'pressure', 'tilt'], wetEdges: false, wetness: [0, 0],
+    },
+  },
+  {
+    id: 'oil', name: 'Oil', hint: 'Thick, opaque paint that blends wet-into-wet with the colours under it',
+    genes: {
+      tipForm: 'bristly', tipHardness: 0.75, tipRoughness: 0.4, tipPorosity: 0.15, roundness: 0.6, spacing: 0.05, size: 34,
+      angleControl: 'direction', grainOn: true, grainType: 'canvas', grainMode: 'multiply', grainDepth: 0.3, flow: 0.9, opacity: 1, wetness: 0.7,
+    },
+    signature: {
+      tipForm: ['bristly', 'splotch', 'round'], wetness: [0.35, 1], opacity: [0.85, 1], wetEdges: false,
     },
   },
   {
@@ -109,7 +120,7 @@ export const MATERIALS: Material[] = [
       tipForm: 'torn', tipHardness: 0.7, tipRoughness: 0.5, spacing: 0.08, size: 40,
       grainOn: true, grainType: 'bark', grainMode: 'subtract', grainDepth: 0.85, grainScale: 1.4, opacityControl: 'pressure', flow: 0.8,
     },
-    signature: { grainOn: true, grainDepth: [0.6, 1] },
+    signature: { grainOn: true, grainDepth: [0.6, 1], wetness: [0, 0] },
   },
 ]
 

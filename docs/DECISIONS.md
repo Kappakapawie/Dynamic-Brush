@@ -64,3 +64,6 @@ The user asked for other texture categories. Added built, liquid, organic and co
 
 ## 0021: Blend modes follow the paper
 On dark palettes several cards were dark on dark, although the palettes' brush colours are light: the cards used darkening blend modes (multiply, darken, burn), which can only darken the paper. The blend mode now follows the paper: on dark paper each darkening mode becomes its Photoshop lightening twin (screen, lighten, colour dodge, linear dodge), and back on light paper. It changes the brush itself rather than only the preview, so the export paints like the card.
+
+## 0022: Wet mixing on one wetness scale; Oil; Mixer Brush export
+The user wants strokes to mix like oil paint. After trying a demo they chose one wetness scale: very wet blends easily with the colours under it, dry just paints over; nothing animates or drips after the stroke. Oil is a new material (wetness 0.35-1); Gouache may explore up to 0.5 and Watercolour up to 0.8; the other materials stay dry. Wet brushes export as Photoshop Mixer Brushes: the user's own preset showed the Mixer settings live in the .abr's tool options (class `MixB`), so no tool preset (.tpl) is needed, and we write the same keys in the same order.

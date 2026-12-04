@@ -31,13 +31,26 @@ by a second tip (**dual brush**) and textured by the grain (**texture**, per tip
 stroke). The finished stroke buffer is composited onto the canvas with the brush's
 colour and blend mode. Colour dynamics vary the colour per dab.
 
+**Wet mixing (spec 005).** One gene, `wetness` (0 dry to 1 very wet, Flow part). At 0 the
+stroke paints over, exactly as before. Above 0 the stroke buffer sees the canvas under the
+stroke (`under`, minus the paper, so bare paper is never smeared in as paint) and works dab
+by dab while the brush moves: the brush load picks up the colour under it (more with
+wetness), each dab mixes in paint dragged from a little way back along the stroke (smear,
+from wetness 0.15), very wet paint also melts into the colour right under it (from 0.5),
+and edges soften as wetness rises. Nothing flows or drips after the stroke. The big canvas
+mixes with what you painted before. Brushes with wetness > 0 export as Photoshop **Mixer
+Brush** presets (tool options `MixB` in the .abr, keys and order learned from the user's own
+preset): wetness maps to Wet/Load/Mix along Photoshop's named combinations (Dry 0/50/0,
+Moist 10/50/50, Wet 50/50/50, Very Wet 100/50/100), with load-after-stroke and clean on.
+
 ## Materials (spec 004)
 
 You start from a real tool: Ink, Pencil, Charcoal, Chalk, Dry brush, Gouache, Watercolour,
-Spray or Texture. Each material has a **signature**: the settings that make the real tool
+Spray, Oil or Texture. Each material has a **signature**: the settings that make the real tool
 what it is, each with a narrow band (ink: round, hard, solid, no second tip, width follows
 pressure; watercolour: blotchy, soft, transparent, wet edges, little scatter; spray: soft
-scattered dots that build up; and so on, all in `MATERIALS`). The brush carries its
+scattered dots that build up; oil: opaque, bristly, wet (0.35-1), so it blends with the
+colours under it; and so on, all in `MATERIALS`). The brush carries its
 material (`brush.material`, not a gene, not exported). Every bred card is **anchored**:
 signature settings that left their band are folded back inside it (not onto the edge, so
 they still vary), everything else explores freely. So an ink brush stays ink in every

@@ -1,5 +1,5 @@
-Status: ready-for-agent
-Blocked by: None (ticket 01 needs a file from the user)
+Status: done
+Blocked by: None
 
 # 005: Wet mixing (paint that blends like oil)
 
@@ -42,7 +42,7 @@ from very wet (blends easily) to dry (just paints over).
    with what you painted before, so going over a spot twice mixes the layers.
 6. **Photoshop export: the Mixer Brush.** A brush with wetness > 0 exports as a Photoshop
    Mixer Brush preset. Photoshop's own named combinations give the mapping: Dry (Wet 0, Load
-   50, Mix 0), Moist (Wet 10, Load 5, Mix 50), Wet (Wet 50, Load 50, Mix 50), Very Wet (Wet 100,
+   50, Mix 0), Moist (Wet 10, Load 50, Mix 50), Wet (Wet 50, Load 50, Mix 50), Very Wet (Wet 100,
    Load 50, Mix 100). Settings in between are interpolated, with "Load the brush after each
    stroke" on and "Clean the brush" on. How Photoshop stores these is learned from a reference
    file (ticket 01). Brushes with wetness 0 export exactly as today.
@@ -91,3 +91,10 @@ from very wet (blends easily) to dry (just paints over).
   wetness scale (runny = blends easily, dry = overpaints) after trying a throwaway demo; drips
   were dropped. Oil is a new material, and Gouache and Watercolour get some wetness. Photoshop
   export goes through the Mixer Brush, learned from the user's reference file.
+- 2026-12-04, built: ticket 01 resolved with the user's `WetMixerBrush.abr` (kept as
+  `tests/fixtures/WetMixerBrush.abr`): Photoshop keeps the Mixer settings in the brush
+  preset's tool options (`MixB`: wetness, dryness = Load, mix, autoFill, autoClean,
+  loadSolidColorOnly, sampleAllLayers), so no .tpl. Moist is written as Load 50 (the
+  reference and Photoshop's panel keep Load at 50). Tickets 02-05 done; `tests/wet.test.ts`
+  covers the testing decisions, the e2e checks Oil on the start screen and wet labels.
+  Still open: the user checks one exported Oil brush in Photoshop.

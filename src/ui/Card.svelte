@@ -155,7 +155,7 @@
       if (d < 6 * (size.w / el.clientWidth) || e.pointerType === 'touch') return
       drawing = true
       const scale = previewScale(brush, size.h)
-      buf = new StrokeBuffer(size.w, size.h, brush, { fg: scene.fg, bg: scene.bg, scale })
+      buf = new StrokeBuffer(size.w, size.h, brush, { fg: scene.fg, bg: scene.bg, scale, under: last!, paper: scene.paper })
     }
     const path = currentPath()
     const scale = previewScale(brush, size.h)

@@ -96,7 +96,7 @@
     note = ''
     base = copyCanvas(canvas!)
     strokeSeed++
-    buf = new StrokeBuffer(canvas!.w, canvas!.h, sized(), { fg, bg, scale: dpr })
+    buf = new StrokeBuffer(canvas!.w, canvas!.h, sized(), { fg, bg, scale: dpr, under: base ?? undefined, paper: hexToRgb(paperHex) })
     el.setPointerCapture(e.pointerId)
     draw()
   }

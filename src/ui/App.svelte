@@ -703,7 +703,8 @@
   .start { max-width: 1100px; margin: 8vh auto; padding: 0 18px; text-align: center; }
   h1 { font-size: 34px; margin: 0 0 8px; }
   .lead { color: var(--muted); margin: 0 0 28px; }
-  .materials { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; text-align: left; }
+  .materials { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; text-align: left; }
+  @media (max-width: 1100px) { .materials { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } }
   .material { display: flex; flex-direction: column; gap: 4px; padding: 0 0 10px; border-radius: 12px; overflow: hidden; font-size: 16px; }
   .material canvas { width: 100%; aspect-ratio: 1 / 0.5; display: block; margin-bottom: 4px; }
   .material strong, .material span { padding: 0 12px; }

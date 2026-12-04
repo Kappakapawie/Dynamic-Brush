@@ -111,6 +111,10 @@ export type RenderContext = {
   dual?: Dab[]
   /** Quick low-resolution rendering, only for comparing brushes (never shown). */
   draft?: boolean
+  /** The canvas under the stroke (before it). Wet brushes mix with it (spec 005). */
+  under?: Canvas
+  /** The paper colour: dry paper is not paint, so wet brushes don't pick it up or smear it. */
+  paper?: RGB
 }
 
 const DRAFT_RES = 32
@@ -186,6 +190,11 @@ export class StrokeBuffer {
   private tip: Mask
   private grain: Mask | null
   private adj: (t: number) => number
+  // wet mixing (spec 005): the paint the brush has picked up, and where the last dab was
+  private wet: number
+  private dirt: [number, number, number] | null = null
+  private first: RGB | null = null
+  private lastDab: Dab | null = null
 
   constructor(W: number, H: number, private b: Brush, private ctx: RenderContext) {
     this.W = W
@@ -201,6 +210,24 @@ export class StrokeBuffer {
     this.grain = on(b, 'grainOn') ? makeGrain(grainRecipe(b), ctx.draft ? DRAFT_RES : resFor(grainPx, GRAIN_RES)) : null
     this.adj = grainAdjust(b)
     if (on(b, 'dualOn')) this.dualBuf = new Float32Array(W * H)
+    this.wet = (n(b, 'wetness') || 0) > 0 && ctx.under ? n(b, 'wetness') : 0
+  }
+
+  /** What the canvas shows now at a pixel: the paint under the stroke with this stroke on top (normal blend). */
+  private seen(px: number, py: number, out: number[]) {
+    const { W, H, A, C } = this
+    const x = px < 0 ? 0 : px >= W ? W - 1 : px, y = py < 0 ? 0 : py >= H ? H - 1 : py
+    const i = y * W + x, j = i * 3, u = this.ctx.under!.rgb
+    const op = n(this.b, 'opacity'), mine = A[i] * op, keep = 1 - mine
+    // only paint mixes: bare paper is dry, so it is taken out of what the brush sees
+    const p = this.ctx.paper
+    const wu = p ? clamp01((Math.abs(u[j] - p[0]) + Math.abs(u[j + 1] - p[1]) + Math.abs(u[j + 2] - p[2])) * 5) : 1
+    const amount = mine + keep * wu
+    if (amount <= 1e-4) { out[0] = out[1] = out[2] = out[3] = 0; return }
+    out[0] = (C[j] * op + u[j] * keep * wu) / amount
+    out[1] = (C[j + 1] * op + u[j + 1] * keep * wu) / amount
+    out[2] = (C[j + 2] * op + u[j + 2] * keep * wu) / amount
+    out[3] = clamp01(amount)
   }
 
   /** Number of main dabs stamped so far. */
@@ -236,7 +263,38 @@ export class StrokeBuffer {
       this.sizeSum += dab.d
       const strength = dab.flow * dab.opacity
       if (strength <= 0) continue
-      const col = dabColour(dab, this.ctx.fg, this.ctx.bg, purity)
+      let col = dabColour(dab, this.ctx.fg, this.ctx.bg, purity)
+      // wet mixing: pick up the colour under the brush, drag paint from back along the stroke
+      const wet = this.wet
+      let smear = 0, melt = 0, sdx = 0, sdy = 0
+      if (wet > 0) {
+        const last = this.lastDab
+        const dist = last ? Math.hypot(dab.x - last.x, dab.y - last.y) : 0
+        if (!this.first) { this.first = col; this.dirt = [col[0], col[1], col[2]] }
+        const d = this.dirt!
+        const probe = [0, 0, 0, 0], avg = [0, 0, 0]
+        const r = dab.d * 0.3
+        let paint = 0
+        for (const [ox, oy] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) {
+          this.seen(Math.round(dab.x + ox), Math.round(dab.y + oy), probe)
+          // bare paper counts as the brush's own colour: nothing to pick up there
+          for (let c = 0; c < 3; c++) avg[c] += (d[c] + (probe[c] - d[c]) * probe[3]) / 5
+          paint += probe[3] / 5
+        }
+        const rate = paint * (1 - (1 - 0.11 * wet ** 1.3) ** (dist / Math.max(0.5, 0.09 * dab.d)))
+        for (let c = 0; c < 3; c++) d[c] += (avg[c] - d[c]) * rate
+        // the dab's own colour (colour dynamics) shifted by the dirt the brush carries
+        col = [clamp01(col[0] + d[0] - this.first[0]), clamp01(col[1] + d[1] - this.first[1]), clamp01(col[2] + d[2] - this.first[2])]
+        if (last && dist > 0) {
+          const back = dab.d * 0.32
+          sdx = ((dab.x - last.x) / dist) * back; sdy = ((dab.y - last.y) / dist) * back
+          smear = clamp01((wet - 0.15) / 0.85) * 0.7
+        }
+        melt = 0.35 * clamp01((wet - 0.5) / 0.5)
+        this.lastDab = dab
+      }
+      const soft = 1 - 0.6 * wet // wet paint: softer edges, bristle marks melt away
+      const seen = [0, 0, 0, 0]
       const cos = Math.cos(dab.angle), sin = Math.sin(dab.angle)
       // tight bounds of the rotated, squashed tip square
       const hx = dab.d / 2, hy = (dab.d / 2) * Math.max(0.05, dab.round)
@@ -279,13 +337,24 @@ export class StrokeBuffer {
             const h = (Math.sin(px * 12.9898 + py * 78.233) * 43758.5453) % 1
             val = clamp01(val + (Math.abs(h) - 0.5) * 2.4 * val * (1 - val))
           }
-          const a = val * strength
+          const a = (wet > 0 ? val ** soft : val) * strength
           if (a <= 0) continue
+          let p0 = col[0], p1 = col[1], p2 = col[2]
+          if (smear > 0) {
+            this.seen(Math.round(px - sdx), Math.round(py - sdy), seen)
+            const t = smear * seen[3]
+            p0 += (seen[0] - p0) * t; p1 += (seen[1] - p1) * t; p2 += (seen[2] - p2) * t
+          }
+          if (melt > 0) {
+            this.seen(px, py, seen)
+            const t = melt * seen[3]
+            p0 += (seen[0] - p0) * t; p1 += (seen[1] - p1) * t; p2 += (seen[2] - p2) * t
+          }
           A[i] = A[i] * (1 - a) + a
           const j = i * 3
-          C[j] = C[j] * (1 - a) + col[0] * a
-          C[j + 1] = C[j + 1] * (1 - a) + col[1] * a
-          C[j + 2] = C[j + 2] * (1 - a) + col[2] * a
+          C[j] = C[j] * (1 - a) + p0 * a
+          C[j + 1] = C[j + 1] * (1 - a) + p1 * a
+          C[j + 2] = C[j + 2] * (1 - a) + p2 * a
         }
       }
     }
@@ -357,7 +426,7 @@ export class StrokeBuffer {
 /** Render dabs as one finished stroke onto the canvas. */
 export function renderStroke(c: Canvas, b: Brush, dabs: Dab[], ctx: RenderContext): void {
   if (dabs.length === 0) return
-  const sb = new StrokeBuffer(c.w, c.h, b, ctx)
+  const sb = new StrokeBuffer(c.w, c.h, b, { ...ctx, under: ctx.under ?? ((n(b, 'wetness') || 0) > 0 ? copyCanvas(c) : undefined) })
   if (ctx.dual) sb.addDual(ctx.dual)
   sb.add(dabs)
   sb.compositeOnto(c)

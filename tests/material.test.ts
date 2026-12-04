@@ -9,7 +9,7 @@ const PUSHES = [['rougher'], ['softer', 'wetter'], ['scattered', 'livelier'], ['
 describe('materials keep their identity (spec 004)', () => {
   it('every starting brush lies inside its own signature, and Texture is one material', () => {
     for (const m of MATERIALS) expect(inSignature(materialBrush(m.id)), m.id).toBe(true)
-    expect(MATERIALS.map((m) => m.id)).toEqual(['ink', 'pencil', 'charcoal', 'chalk', 'drybrush', 'gouache', 'watercolour', 'spray', 'texture'])
+    expect(MATERIALS.map((m) => m.id)).toEqual(['ink', 'pencil', 'charcoal', 'chalk', 'drybrush', 'gouache', 'watercolour', 'spray', 'oil', 'texture'])
   })
 
   it('30 rounds of exploring never leave the signature (wild, fantasy, pushes, Work on, fine)', () => {
