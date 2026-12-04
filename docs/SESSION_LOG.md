@@ -2,6 +2,19 @@
 
 Newest at the top. Each entry: date, done, next, blockers, spec status.
 
+## 2026-12-04 (spec 004: materials keep their identity)
+
+- **Done:** Spec 004 (decision 0019). Each material has a signature of narrow bands and
+  every card is anchored to it, so Ink stays ink, Watercolour stays a wash, and so on.
+  Become… in the side panel swaps the material and keeps texture, colour and spread. Texture
+  is one material; textures went from 16 to 40 (seamless, all different). The top bar shows
+  the material. Test sheet `tools/material-sheet.ts`, bands tuned by eye. 83 unit tests, e2e
+  passes.
+- **Next:** The user plays each material and Become…, and says if any material still drifts
+  or is too narrow. M2 Photoshop side-by-side check.
+- **Blockers:** None.
+- **Spec status:** 004 done.
+
 ## 2026-12-04 (UX pass)
 
 - **Done:** Downloads in the claude.ai artifact (downloads capability, .abr in a .zip;

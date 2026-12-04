@@ -22,7 +22,8 @@
   (right). Nine cards stay under 300 ms.
   Spec: `docs/specs/003-brushes-that-work-for-you.md`.
 - Status: active. Progress (2026-12-03): built (spec 003 done). Left: the user tries it
-  and says whether every keep and ♥ give the "aha".
+  and says whether every keep and ♥ give the "aha". 2026-12-04: spec 004 done (materials
+  keep their identity, Become…, 40 textures).
 
 ## M2: Full Photoshop export
 - Goals: G2
