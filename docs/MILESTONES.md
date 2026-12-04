@@ -46,5 +46,6 @@
 - Done when: a wetness scale (dry → very wet) can be bred and previewed, Oil is a material,
   and wet brushes export as Photoshop Mixer Brushes that paint like the preview (checked by
   the user). Procreate wet mix follows with M3. Spec: `docs/specs/005-wet-mixing.md`.
-- Status: active. Progress (2026-12-04): wetness scale chosen on a demo; spec written, waiting
-  for approval and the user's Mixer Brush reference file.
+- Status: active. Progress (2026-12-04): spec 005 built: wetness gene and wet rendering,
+  Oil material, Mixer Brush export learned from the user's preset. Left: the user checks an
+  exported Oil brush in Photoshop; Procreate wet mix with M3.

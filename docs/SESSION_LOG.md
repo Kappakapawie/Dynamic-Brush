@@ -2,6 +2,20 @@
 
 Newest at the top. Each entry: date, done, next, blockers, spec status.
 
+## 2026-12-04 (spec 005: wet mixing)
+
+- **Done:** Spec 005 (decision 0022). New `wetness` gene: dry paints over, wet picks up and
+  smears the colours under the stroke, very wet melts into them; wetness 0 renders pixel for
+  pixel as before. New Oil material on the start screen; Gouache and Watercolour may get a
+  little wetness; Wetter/Drier move it. Wet brushes export as Photoshop Mixer Brushes, keys
+  learned from the user's `WetMixerBrush.abr` (now a test fixture). The evolve ramp test now
+  averages 24 seeds with a 0.65 limit (was 6 seeds, 0.6; it sat on the edge by seed luck).
+  94 unit tests, e2e passes.
+- **Next:** The user exports an Oil brush and checks it in Photoshop (it should switch to
+  the Mixer Brush and blend like the card). M2 Photoshop side-by-side check.
+- **Blockers:** None.
+- **Spec status:** 005 done (Photoshop check by the user still open).
+
 ## 2026-12-04 (spec 004: materials keep their identity)
 
 - **Done:** Spec 004 (decision 0019). Each material has a signature of narrow bands and
