@@ -42,6 +42,9 @@
 - Status: planned
 
 ## M4: Wet mixing
-- Goals: G1, G2
-- Done when: wet mix settings (Procreate) can be bred and previewed.
-- Status: planned
+- Goals: G1, G2, G3
+- Done when: a wetness scale (dry → very wet) can be bred and previewed, Oil is a material,
+  and wet brushes export as Photoshop Mixer Brushes that paint like the preview (checked by
+  the user). Procreate wet mix follows with M3. Spec: `docs/specs/005-wet-mixing.md`.
+- Status: active. Progress (2026-12-04): wetness scale chosen on a demo; spec written, waiting
+  for approval and the user's Mixer Brush reference file.
