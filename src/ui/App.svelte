@@ -428,7 +428,6 @@
     <button class:on={showTree} onclick={() => (showTree = !showTree)} title="Every brush you chose; click one to go back to it">History ({nodes.length})</button>
   {/if}
   <span class="grow"></span>
-  {#if started && scribble.length}<button class="scribbling" onclick={() => (scribble = [])} title="The cards are showing your own drawing. Click to go back to the standard test stroke">✎ Your scribble · ✕ Default stroke</button>{/if}
   {#if started && selected.length >= 2}<button class="primary" onclick={cross} title="Mix the selected brushes into nine new ones">Cross {selected.length}</button>{/if}
   {#if started}
     <button onclick={explore} title="Nine wild new brushes (E)">✦ Surprise me</button>
@@ -578,6 +577,15 @@
         <HistoryTree {nodes} {currentId} {fg} {bg} paper={hexToRgb(paperHex)} onselect={gotoSnap} />
       {/if}
       <div class="board">
+        <div class="strokebar" class:mine={scribble.length > 0} aria-label="Stroke">
+          {#if scribble.length}
+            <span title="The cards are playing your own drawing. Each new drag adds a line (up to 8)">✎ Playing your scribble · {scribble.length} {scribble.length === 1 ? 'line' : 'lines'}</span>
+            {#if scribble.length > 1}<button class="mini" onclick={() => (scribble = scribble.slice(0, -1))} title="Remove the last line you drew">Undo last line</button>{/if}
+            <button class="mini reset" onclick={() => (scribble = [])} title="Go back to the very first stroke pattern: the standard test stroke every brush starts with">↺ Default stroke</button>
+          {:else}
+            <span class="muted" title="All cards play the same standard test stroke, so you can compare them">Playing the standard test stroke · drag on any card to draw your own</span>
+          {/if}
+        </div>
         {#if mode === 'explore'}
           <div class="moods" aria-hidden="true"><span title={COLUMN_HINTS[0]}>Realistic</span><span title={COLUMN_HINTS[1]}>In between</span><span title={COLUMN_HINTS[2]}>Fantasy ✦</span></div>
         {/if}
@@ -676,14 +684,17 @@
   .mode { border-radius: 99px; padding: 4px 11px; font-size: 12px; background: transparent; color: var(--muted); }
   .mode.active { color: var(--text); border-color: var(--accent); }
   .foot { font-size: 11px; margin: auto 0 0; line-height: 1.5; }
-  button.scribbling { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .strokebar { display: flex; align-items: center; gap: 8px; min-height: 28px; margin: 0 0 6px; font-size: 12px; }
+  .strokebar.mine { color: var(--accent); }
+  .mini { padding: 2px 10px; font-size: 12px; border-radius: 99px; }
+  .mini.reset { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
   button.on { border-color: var(--accent); color: var(--accent); }
   .save { display: flex; gap: 4px; }
   .save input { width: 130px; }
 
   .breed { flex: 1; min-width: 0; padding: 10px 16px 16px; }
   /* the board shrinks with the window height so all nine cards fit without scrolling (cards are 1 : 0.62) */
-  .board { max-width: max(560px, calc((100dvh - 94px - 26px - 26px - 24px) / 0.62 + 24px)); margin: 0 auto; }
+  .board { max-width: max(560px, calc((100dvh - 94px - 34px - 26px - 26px - 24px) / 0.62 + 24px)); margin: 0 auto; }
   .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
   .moods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 8px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   .moods span { padding-top: 5px; border-top: 2px solid; border-image: linear-gradient(90deg, var(--line), var(--accent)) 1; }

@@ -18,6 +18,8 @@ Newest at the top. Each entry: date, done, next, blockers, spec status.
   brushes and New (decision 0017). 65 tests. Then a 🔀 Shuffle toggle at the start of the colour
   row loops through the palettes; each palette now has four brush colours (click it again, or
   Shuffle, for the next; decision 0018). 69 tests.
+  A stroke bar above the cards replaces the top-bar scribble button: it always says what the
+  cards play, with Undo last line and ↺ Default stroke.
 
 ## 2026-12-03
 

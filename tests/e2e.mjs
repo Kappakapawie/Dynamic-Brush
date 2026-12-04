@@ -103,6 +103,15 @@ try {
   if ((await pixels(7)) === other) fail('scribble did not replay on other cards')
   if (!(await page.getByText('Default stroke').isVisible())) fail('no Default stroke button after scribbling')
   if (shots) await page.screenshot({ path: `${shots}/2-scribble.png` })
+  // undo the last line, then back to the very first stroke pattern
+  await page.mouse.move(box.x + 40, box.y + 60)
+  await page.mouse.down()
+  for (let k = 1; k <= 10; k++) await page.mouse.move(box.x + 40 + k * 12, box.y + 60)
+  await page.mouse.up()
+  await page.waitForTimeout(300)
+  if (!(await page.locator('.strokebar').innerText()).includes('2 lines')) fail('stroke bar: expected 2 lines after a second drag')
+  await page.getByText('Undo last line').click()
+  if (!(await page.locator('.strokebar').innerText()).includes('1 line')) fail('stroke bar: undo did not remove a line')
   // a new brush always starts on the default stroke
   await page.getByRole('button', { name: 'New', exact: true }).click()
   await page.getByTestId('material').filter({ hasText: 'Charcoal' }).click()

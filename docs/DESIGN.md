@@ -119,8 +119,7 @@ Several picks: uniform crossover, then variation. Word nudges are named directio
 ## Screen layout
 
 The breeding screen puts the nine cards first: on a laptop all nine fit without scrolling
-(the card board shrinks with the window height). The top bar holds Back, History, the
-scribble reset, Surprise me, Save, and one group of My brushes, New and Done · Export. Under
+(the card board shrinks with the window height). The top bar holds Back, History, Surprise me, Save, and one group of My brushes, New and Done · Export. Under
 it an always-visible colour row: Brush, Second and Paper pickers, 🔀 Shuffle (loops through the
 palettes every `SHUFFLE_MS`, 3 s, until switched off or a colour is picked), the themes.
 Each palette has one second colour and paper and four brush colours (`brushes`): clicking an
@@ -129,6 +128,8 @@ on, and Shuffle steps through every brush colour of a palette before the next pa
 buttons (name on hover, the active theme's name next to them), 🎲 and Plain paper. A side
 panel holds the steering:
 
+- **Stroke bar** (above the cards, always there): says whether the cards play the standard
+  test stroke or your scribble (and how many lines), with Undo last line and ↺ Default stroke.
 - **Steer**: one row of aspect chips replaces Keep and Work on. A click cycles a main part
   free → 🔒 keep → ✎ work on → free; Spread and Jitter (details inside Motion) cycle
   free → ✎ work on, so they can be worked on while Motion is kept.
