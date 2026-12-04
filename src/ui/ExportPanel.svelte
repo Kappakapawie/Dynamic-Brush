@@ -9,16 +9,25 @@
   let { brush, onclose, fg = '#000000', bg = '#ffffff' }: { brush: Brush; onclose: () => void; fg?: string; bg?: string } = $props()
   let name = $state('My Dynamic Brush')
 
+  let status = $state('')
+
+  async function save(file: string, data: Blob | Promise<Blob>) {
+    status = ''
+    try {
+      const got = await download(file, await data)
+      if (got.endsWith('.zip') && !file.endsWith('.zip')) status = `Saved as ${got}: unzip it to get ${file}.`
+    } catch (e) {
+      const code = (e as { code?: string })?.code
+      status = code === 'declined' ? 'Download cancelled.'
+        : 'This page can\'t save files here. Try the app in a normal browser tab (see README).'
+    }
+  }
   function abr() {
     const file = writeAbr([abrEntry(name, brush)])
-    download(`${slug(name)}.abr`, new Blob([file as BlobPart], { type: 'application/octet-stream' }))
+    save(`${slug(name)}.abr`, new Blob([file as BlobPart], { type: 'application/octet-stream' }))
   }
-  async function tipPng() {
-    download(`${slug(name)}-tip.png`, await maskToPng(croppedTip(tipRecipe(brush)), true))
-  }
-  async function grainPng() {
-    download(`${slug(name)}-grain.png`, await maskToPng(makeGrain(grainRecipe(brush)), false))
-  }
+  function tipPng() { save(`${slug(name)}-tip.png`, maskToPng(croppedTip(tipRecipe(brush)), true)) }
+  function grainPng() { save(`${slug(name)}-grain.png`, maskToPng(makeGrain(grainRecipe(brush)), false)) }
 </script>
 
 <div class="backdrop" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) onclose() }}>
@@ -39,7 +48,8 @@
       <strong>Colours:</strong> in Photoshop, set the foreground to <span class="sw" style:background={fg}></span> <code>{fg}</code>
       and the background to <span class="sw" style:background={bg}></span> <code>{bg}</code> (colour mixing uses both).
     </p>
-    <p class="note">Nothing downloads? Some preview pages block downloads; run the app locally (see README).</p>
+    {#if status}<p class="note status" role="status">{status}</p>{/if}
+    <p class="note">On claude.ai the brush comes as a .zip (the page may only save common file types): unzip it, then open the .abr.</p>
     <p class="note">If the .abr won't open, the PNG tip still works: open it, Edit → Define Brush Preset.</p>
     <div class="row end"><button onclick={onclose} title="Back to breeding">Close</button></div>
   </div>
