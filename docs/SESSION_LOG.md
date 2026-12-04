@@ -14,6 +14,8 @@ Newest at the top. Each entry: date, done, next, blockers, spec status.
   or is too narrow. M2 Photoshop side-by-side check.
 - **Blockers:** None.
 - **Spec status:** 004 done.
+- **Then:** four more texture groups at the user's request (built, liquid, organic, cosmic;
+  six each, 64 textures; decision 0020). Cell textures cache their points per tile.
 
 ## 2026-12-04 (UX pass)
 
