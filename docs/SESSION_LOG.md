@@ -13,6 +13,9 @@ Newest at the top. Each entry: date, done, next, blockers, spec status.
   side-by-side check.
 - **Blockers:** None.
 - **Spec status:** 003 done; this pass was small changes, no spec.
+- **Then:** after the user's feedback, Push became switch chips (several at once, opposites
+  exclusive, they stay on) and colours an always-visible row; Done · Export grouped with My
+  brushes and New (decision 0017). 65 tests.
 
 ## 2026-12-03
 

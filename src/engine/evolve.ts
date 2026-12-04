@@ -18,6 +18,21 @@ export const NUDGES: { id: string; label: string; deltas: Record<string, number 
   { id: 'calmer', label: 'Calmer colour', deltas: { hueJitter: -0.04, satJitter: -0.1, briJitter: -0.1, fgbgJitter: -0.15 } },
 ]
 
+/** Pairs that pull opposite ways: choosing one switches the other off. */
+export const OPPOSITE_NUDGE: Record<string, string> = Object.fromEntries(
+  [['rougher', 'smoother'], ['softer', 'harder'], ['wetter', 'drier'], ['finer', 'coarser'], ['scattered', 'tighter'], ['livelier', 'calmer']]
+    .flatMap(([a, b]) => [[a, b], [b, a]]),
+)
+
+/** One push from several: number deltas add up, switches take the last one. */
+function combineNudges(ids: string | readonly string[] | undefined): (typeof NUDGES)[number] | undefined {
+  const list = NUDGES.filter((nd) => (typeof ids === 'string' ? [ids] : ids ?? []).includes(nd.id))
+  if (list.length <= 1) return list[0]
+  const deltas: Record<string, number | boolean> = {}
+  for (const nd of list) for (const [k, v] of Object.entries(nd.deltas)) deltas[k] = typeof v === 'number' && typeof deltas[k] === 'number' ? (deltas[k] as number) + v : v
+  return { id: list.map((n) => n.id).join('+'), label: list.map((n) => n.label).join(' + '), deltas }
+}
+
 export function nudgesFor(steps: StepId | readonly StepId[]) {
   const ids = new Set((typeof steps === 'string' ? [steps] : steps).flatMap((st) => genesOf(st)).map((g) => g.id))
   return NUDGES.filter((nd) => Object.keys(nd.deltas).some((k) => ids.has(k)))
@@ -63,7 +78,7 @@ export type BreedOptions = {
   explore?: boolean
   /** Only small variations, for fine-tuning a brush you nearly like. */
   fine?: boolean
-  nudge?: string
+  nudge?: string | readonly string[]
   /** How many brushes to return; the first is always the (first) parent. */
   count?: number
   /**
@@ -341,7 +356,7 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
   const locks = opts.locks ?? new Set<string>()
   const steps = typeof opts.step === 'string' ? [opts.step] : opts.step
   const genes = steps.flatMap((st) => genesOf(st)).filter((g) => !locks.has(g.id))
-  const nudge = opts.nudge ? NUDGES.find((x) => x.id === opts.nudge) : undefined
+  const nudge = combineNudges(opts.nudge)
   const out: Brush[] = [{ ...parents[0] }]
   const looks = opts.look ? [opts.look(out[0])] : null
   // a parent that barely paints: the new cards grow from a repaired copy (card 0 stays as it is)
@@ -483,7 +498,7 @@ function says(vary: string[]): string {
 
 export type ExploreOptions = {
   look?: BreedOptions['look']
-  nudge?: string
+  nudge?: string | readonly string[]
   /** How many rounds since the material (the depth in the history tree); the first ones are all wild. */
   depth?: number
   /** Aspects found special in a ♥ card: kept on every card except the close one. */

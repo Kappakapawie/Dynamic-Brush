@@ -93,7 +93,7 @@ opacity, fade/tilt controls, grain depth and mode, scatter, colour jitter, spaci
 tips, texture off), touching only settings that card may vary; a parent that barely paints
 is repaired before breeding, so a faint pick can't spread.
 
-**Colours and themes.** A "Colours ▾" menu in the top bar: Brush colour (Photoshop foreground),
+**Colours and themes.** A colour row under the top bar, always visible: Brush colour (Photoshop foreground),
 Second colour (background: colour mixing, the test strip, the second stroke) and Paper,
 plus one-click themes (`src/ui/themes.ts`: Nature, Space, Beach, Fire, Neon city...) and a
 random "Surprise" pair. A Photoshop brush stores no colour, so the export panel says which
@@ -120,13 +120,17 @@ Several picks: uniform crossover, then variation. Word nudges are named directio
 
 The breeding screen puts the nine cards first: on a laptop all nine fit without scrolling
 (the card board shrinks with the window height). The top bar holds Back, History, the
-scribble reset, Colours ▾, Surprise me, Save, My brushes, New and Done · Export. A side
+scribble reset, Surprise me, Save, and one group of My brushes, New and Done · Export. Under
+it an always-visible colour row: Brush, Second and Paper pickers, the themes as swatch
+buttons (name on hover, the active theme's name next to them), 🎲 and Plain paper. A side
 panel holds the steering:
 
 - **Steer**: one row of aspect chips replaces Keep and Work on. A click cycles a main part
   free → 🔒 keep → ✎ work on → free; Spread and Jitter (details inside Motion) cycle
   free → ✎ work on, so they can be worked on while Motion is kept.
-- **Push this brush ▾**: the word nudges with what each one changes, opening inside the panel.
+- **Push**: chips like Steer. Switch on as many as you like (an opposite, e.g. Smoother for
+  Rougher, switches its partner off); they stay on and every round pushes a bit further their
+  way. Several pushes add up into one combined push (`combineNudges`, `OPPOSITE_NUDGE`).
 - **Options**: Fine-tune, Lively, Play all, Mouse pressure, Explore / Step by step.
 - The ♥ "Seems special" chips appear under Steer; Step by step shows its steps and locks there.
 

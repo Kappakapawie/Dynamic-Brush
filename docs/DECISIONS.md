@@ -49,3 +49,6 @@ The user asked for better interface and UX. On a laptop only three of nine cards
 
 ## 0016: On claude.ai the .abr downloads inside a .zip
 The artifact viewer blocks a page's own downloads and only lets it offer common file types through its downloads capability; .abr is not one of them. The export wraps the .abr in a stored .zip there (a tiny writer, no dependency); the local app still downloads the .abr directly.
+
+## 0017: Pushes are switches, colours stay visible
+The user found the Push menu confusing (one push at a time) and didn't want colours hidden in a menu. Pushes became chips like Steer: several can be on, opposites exclude each other, and they stay on round after round, like Keep and Work on. Colours moved to an always-visible row under the top bar, and Done · Export sits with My brushes and New.

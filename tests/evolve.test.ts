@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { GENES, genesOf, materialBrush, type StepId, STEPS } from '../src/engine/brush'
-import { ALL_STEPS, ASPECTS, breed, distance, exploreRound, fantasyScore, findSpecial, firstGeneration, MIN_INK, nudgesFor, stepsToVary } from '../src/engine/evolve'
+import { ALL_STEPS, ASPECTS, breed, distance, exploreRound, fantasyScore, findSpecial, firstGeneration, MIN_INK, nudgesFor, OPPOSITE_NUDGE, stepsToVary } from '../src/engine/evolve'
 import { renderScene } from '../src/ui/scene'
 
 const parent = materialBrush('charcoal')
@@ -58,6 +58,20 @@ describe('breed', () => {
     const kids = breed([base], { step: 'tip', fine: true, nudge: 'rougher', locks: new Set() }, 2)
     const avg = kids.slice(1).reduce((a, k) => a + (k.tipRoughness as number), 0) / 8
     expect(avg).toBeGreaterThan(0.25)
+  })
+
+  it('several pushes at once push in all their directions', () => {
+    const base = { ...parent, tipRoughness: 0.2, tipHardness: 0.5 }
+    const kids = breed([base], { step: 'tip', fine: true, nudge: ['rougher', 'softer'], locks: new Set() }, 2)
+    const avg = (id: string) => kids.slice(1).reduce((a, k) => a + (k[id] as number), 0) / 8
+    expect(avg('tipRoughness')).toBeGreaterThan(0.25)
+    expect(avg('tipHardness')).toBeLessThan(0.45)
+  })
+
+  it('opposite pushes cancel out instead of fighting', () => {
+    expect(OPPOSITE_NUDGE.rougher).toBe('smoother')
+    expect(OPPOSITE_NUDGE.smoother).toBe('rougher')
+    expect(OPPOSITE_NUDGE.scattered).toBe('tighter')
   })
 
   it('is deterministic for a seed', () => {
