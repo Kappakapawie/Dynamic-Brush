@@ -20,6 +20,8 @@ Newest at the top. Each entry: date, done, next, blockers, spec status.
   Shuffle, for the next; decision 0018). 69 tests.
   A stroke bar above the cards replaces the top-bar scribble button: it always says what the
   cards play, with Undo last line and ↺ Default stroke.
+  Fixed: a very long drag froze the page (every move replans the whole stroke); lines now
+  stop at a maximum length and the total ink is capped. 72 tests.
 
 ## 2026-12-03
 

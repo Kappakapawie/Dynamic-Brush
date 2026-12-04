@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SCRIBBLE } from './scribble'
   import { type Brush, describe } from '../engine/brush'
   import { type Path, type PathPoint, simulatePressure } from '../engine/path'
   import { copyCanvas, StrokeBuffer, type Canvas } from '../engine/raster'
@@ -21,7 +22,7 @@
     playToken?: number
     onpick: () => void
     ontoggle: () => void
-    onscribble: (p: Path) => void
+    onscribble: (p: Path, capped: boolean) => void
     onexpand: () => void
     /** ♥: "I really like this one, find what is special about it". */
     onheart?: () => void
@@ -109,6 +110,8 @@
   let pts: PathPoint[] = []
   let buf: StrokeBuffer | null = null
   let t0 = 0
+  let lineLen = 0
+  let capped = false
 
   function pos(e: PointerEvent): PathPoint {
     const r = el.getBoundingClientRect()
@@ -131,12 +134,22 @@
     t0 = e.timeStamp
     penUsed = e.pointerType === 'pen'
     pts = [pos(e)]
+    lineLen = 0
+    capped = false
     if (e.pointerType !== 'touch') el.setPointerCapture(e.pointerId)
   }
   function onMove(e: PointerEvent) {
     if (!down) return
     const evs = e.getCoalescedEvents?.() ?? [e]
-    for (const ev of evs) pts.push(pos(ev))
+    for (const ev of evs) {
+      // skip points that hardly moved, and stop the line at its maximum length
+      const q = pos(ev), prev = pts[pts.length - 1]
+      const step = Math.hypot(q.x - prev.x, q.y - prev.y) / size.w
+      if (step < SCRIBBLE.MIN_STEP) continue
+      pts.push(q)
+      lineLen += step
+      if (lineLen >= SCRIBBLE.MAX_LINE || pts.length >= SCRIBBLE.MAX_POINTS) { capped = true; break }
+    }
     if (!drawing) {
       const d = Math.hypot(pts[pts.length - 1].x - pts[0].x, pts[pts.length - 1].y - pts[0].y)
       if (d < 6 * (size.w / el.clientWidth) || e.pointerType === 'touch') return
@@ -154,13 +167,14 @@
     const out = copyCanvas(last!)
     buf!.compositeOnto(out)
     blit(el, out)
+    if (capped) onUp() // the line is full: finish it here, even while the button is still down
   }
   function onUp() {
     if (!down) return
     down = false
     if (drawing) {
       const path = currentPath()
-      onscribble({ hasTilt: path.hasTilt, points: path.points.map((q) => ({ ...q, x: q.x / size.w, y: q.y / size.h })) })
+      onscribble({ hasTilt: path.hasTilt, points: path.points.map((q) => ({ ...q, x: q.x / size.w, y: q.y / size.h })) }, capped)
     } else onpick()
     drawing = false
     buf = null

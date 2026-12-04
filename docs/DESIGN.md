@@ -130,6 +130,10 @@ panel holds the steering:
 
 - **Stroke bar** (above the cards, always there): says whether the cards play the standard
   test stroke or your scribble (and how many lines), with Undo last line and ↺ Default stroke.
+  Drawing has limits (`src/ui/scribble.ts`) so a long drag can't freeze the page: a line ends
+  by itself at 2.5 card widths or 500 points ("line stopped at max length"), all lines together
+  hold at most 6 card widths (the oldest drop out), and a big-canvas stroke ends at 4 canvas
+  widths; you lift and paint on.
 - **Steer**: one row of aspect chips replaces Keep and Work on. A click cycles a main part
   free → 🔒 keep → ✎ work on → free; Spread and Jitter (details inside Motion) cycle
   free → ✎ work on, so they can be worked on while Motion is kept.

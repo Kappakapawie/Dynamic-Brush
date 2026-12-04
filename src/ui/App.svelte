@@ -11,6 +11,7 @@
   import { get, set } from './store'
   import { renderScene } from './scene'
   import { blit, hexToRgb } from './util'
+  import { capScribble } from './scribble'
   import { ASPECT_HINTS, COLUMN_HINTS, NUDGE_FOOT, NUDGE_HINTS } from './hints'
   import { clickTheme, type Colours, nextColours, randomTheme, SHUFFLE_MS, type Theme, themeOf, THEMES } from './themes'
 
@@ -293,9 +294,15 @@
     locks = locks.includes(id) ? locks.filter((x) => x !== id) : [...locks, id]
   }
 
-  function addScribble(p: Path) {
-    scribble = [...scribble.slice(-7), p]
+  /** A finished line: keep the newest lines within the ink budget. */
+  let lineCapped = $state(false)
+  function addScribble(p: Path, capped = false) {
+    const before = scribble.length + 1
+    scribble = capScribble([...scribble, p], 0.62)
+    lineCapped = capped
+    droppedOld = scribble.length < before
   }
+  let droppedOld = $state(false)
 
   function playAll() {
     playTokens = playTokens.map((t) => t + 1)
@@ -579,7 +586,7 @@
       <div class="board">
         <div class="strokebar" class:mine={scribble.length > 0} aria-label="Stroke">
           {#if scribble.length}
-            <span title="The cards are playing your own drawing. Each new drag adds a line (up to 8)">✎ Playing your scribble · {scribble.length} {scribble.length === 1 ? 'line' : 'lines'}</span>
+            <span title="The cards are playing your own drawing. Each new drag adds a line; lines have a maximum length, and when there is too much ink the oldest lines drop out">✎ Playing your scribble · {scribble.length} {scribble.length === 1 ? 'line' : 'lines'}{#if lineCapped} · line stopped at max length{:else if droppedOld} · oldest line dropped{/if}</span>
             {#if scribble.length > 1}<button class="mini" onclick={() => (scribble = scribble.slice(0, -1))} title="Remove the last line you drew">Undo last line</button>{/if}
             <button class="mini reset" onclick={() => (scribble = [])} title="Go back to the very first stroke pattern: the standard test stroke every brush starts with">↺ Default stroke</button>
           {:else}

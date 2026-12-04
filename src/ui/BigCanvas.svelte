@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SCRIBBLE } from './scribble'
   import type { Brush, StepId } from '../engine/brush'
   import { type Path, type PathPoint, simulatePressure } from '../engine/path'
   import { copyCanvas, makeCanvas, StrokeBuffer, type Canvas, type RGB } from '../engine/raster'
@@ -79,6 +80,8 @@
       t: (e.timeStamp - t0) / 1000,
     }
   }
+  let strokeLen = 0
+  let note = $state('')
   function path(): Path {
     const raw: Path = { points: pts, hasTilt: penUsed }
     return simulate && !penUsed ? simulatePressure(raw) : raw
@@ -89,6 +92,8 @@
     t0 = e.timeStamp
     penUsed = e.pointerType === 'pen'
     pts = [pos(e)]
+    strokeLen = 0
+    note = ''
     base = copyCanvas(canvas!)
     strokeSeed++
     buf = new StrokeBuffer(canvas!.w, canvas!.h, sized(), { fg, bg, scale: dpr })
@@ -97,8 +102,17 @@
   }
   function onMove(e: PointerEvent) {
     if (!down) return
-    for (const ev of e.getCoalescedEvents?.() ?? [e]) pts.push(pos(ev))
+    let full = false
+    for (const ev of e.getCoalescedEvents?.() ?? [e]) {
+      const q = pos(ev), prev = pts[pts.length - 1]
+      const step = Math.hypot(q.x - prev.x, q.y - prev.y) / canvas!.w
+      if (step < SCRIBBLE.MIN_STEP / 2) continue
+      pts.push(q)
+      strokeLen += step
+      if (strokeLen >= SCRIBBLE.BIG_STROKE || pts.length >= SCRIBBLE.BIG_POINTS) { full = true; break }
+    }
     draw()
+    if (full) { onUp(); note = 'Stroke stopped at its maximum length: lift and keep painting' }
   }
   function draw() {
     const b = sized()
@@ -129,7 +143,7 @@
     <div class="area" bind:this={wrap}>
       <canvas title="Draw here to test the brush (pen pressure and tilt work)" bind:this={el} onpointerdown={onDown} onpointermove={onMove} onpointerup={onUp} onpointercancel={onUp}></canvas>
     </div>
-    <p class="hint">Draw to test at real size. {simulate ? 'Mouse: slow strokes press harder.' : ''} A pen uses its real pressure and tilt.</p>
+    <p class="hint">Draw to test at real size. {simulate ? 'Mouse: slow strokes press harder.' : ''} A pen uses its real pressure and tilt.{#if note} <strong class="note">{note}</strong>{/if}</p>
   </div>
 </div>
 
@@ -142,5 +156,6 @@
   .grow { flex: 1; }
   .area { flex: 1; min-height: 0; position: relative; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
+  .note { color: var(--accent); font-weight: 600; }
   .hint { margin: 0; padding: 6px 14px 10px; font-size: 12px; color: var(--muted); }
 </style>

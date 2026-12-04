@@ -112,6 +112,18 @@ try {
   if (!(await page.locator('.strokebar').innerText()).includes('2 lines')) fail('stroke bar: expected 2 lines after a second drag')
   await page.getByText('Undo last line').click()
   if (!(await page.locator('.strokebar').innerText()).includes('1 line')) fail('stroke bar: undo did not remove a line')
+  // a very long drag stops at the line's maximum length instead of freezing the page
+  {
+    const tLong = Date.now()
+    await page.mouse.move(box.x + 20, box.y + 70) // away from the tag badge in the corner
+    await page.mouse.down()
+    for (let k = 0; k < 400; k++) await page.mouse.move(box.x + 20 + (k % 40) * 7, box.y + 70 + (k % 2) * 60 + Math.floor(k / 40) * 3)
+    await page.mouse.up()
+    await page.waitForTimeout(400)
+    const bar = await page.locator('.strokebar').innerText()
+    if (!bar.includes('max length')) fail(`long drag: expected "max length" in the stroke bar, got "${bar}"`)
+    console.log('long drag handled in', Date.now() - tLong, 'ms')
+  }
   // a new brush always starts on the default stroke
   await page.getByRole('button', { name: 'New', exact: true }).click()
   await page.getByTestId('material').filter({ hasText: 'Charcoal' }).click()
