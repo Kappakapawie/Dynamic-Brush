@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { materialBrush } from '../src/engine/brush'
+import { materialBrush } from '../src/engine/material'
 import { controlIndex, packBits, readAbr, unpackBits, writeAbr } from '../src/engine/abr'
 import { abrEntry } from '../src/engine/export'
 import { toBytes } from '../src/engine/mask'

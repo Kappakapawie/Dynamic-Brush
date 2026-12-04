@@ -3,7 +3,8 @@
 // written as one HTML page for judging by eye. Nothing here is used by the app.
 import { writeFileSync } from 'node:fs'
 import { deflateSync } from 'node:zlib'
-import { type Brush, describe, GENE_BY_ID, genesOf, materialBrush, type StepId } from '../src/engine/brush'
+import { type Brush, describe, GENE_BY_ID, genesOf, type StepId } from '../src/engine/brush'
+import { materialBrush } from '../src/engine/material'
 import { ALL_STEPS, ASPECTS, breed, exploreRound } from '../src/engine/evolve'
 import { type Canvas, makeCanvas, type RGB, StrokeBuffer } from '../src/engine/raster'
 import { rng } from '../src/engine/random'

@@ -55,3 +55,6 @@ The user found the Push menu confusing (one push at a time) and didn't want colo
 
 ## 0018: A palette holds several brush colours
 The user wanted palettes to offer new brush colours. Each palette keeps one second colour and paper and gets four brush colours; clicking the active palette again, or Shuffle, moves through them, so one mood can be tried with different brush colours before moving on.
+
+## 0019: Materials keep their identity; Texture is one material; 40 textures
+The user wants an ink brush to stay an ink brush. Each material gets a signature of narrow bands from how the real tool behaves, and every card is anchored to it, so rounds explore texture, colour and spread around the tool; Become… swaps the material and keeps what was bred. Single textures (bark, stone, crosshatch) folded into one Texture material with 40 textures.

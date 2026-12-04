@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Blocked by: None
 
 # 004: Materials keep their identity
@@ -48,7 +48,7 @@ soft, scattered build-up of fine dots.
 
 | Material | Signature (narrow bands) | Free (explored) |
 |---|---|---|
-| Ink | round tip, hardness 0.85-1, roughness ≤ 0.15, holes ≤ 0.1, flow and opacity ≥ 0.9, size follows pressure, no wet edges, scatter ≤ 0.1 | texture, pattern, colour, angle, roundness, a second tip |
+| Ink | round tip, hardness 0.85-1, roughness ≤ 0.15, holes ≤ 0.1, flow and opacity ≥ 0.9, size follows pressure, no wet edges, scatter ≤ 0.1 | texture, pattern, colour, angle, roundness (tuned: no second tip, see Comments) |
 | Pencil | grainy tip, small size, hardness 0.75-0.95, texture on with depth ≥ 0.5, opacity follows pressure, scatter ≤ 0.1 | texture type, colour, size jitter, angle |
 | Charcoal | grainy or torn tip, hardness 0.3-0.6, roughness 0.4-0.8, texture on with depth ≥ 0.5, opacity follows pressure | texture type, colour, second tip, spread (some) |
 | Chalk | torn tip, roughness 0.5-0.9, holes 0.3-0.7, texture on, angle follows direction, no wet edges | texture type, colour, spread, size |
@@ -141,3 +141,8 @@ cards to pattern and natural.
   (helpx.adobe.com/photoshop/desktop/apply-painting-techniques/brushes-presets/textured-and-dual-brush-settings.html),
   Blick and Jackson's on gouache vs watercolour (dickblick.com, jacksonsart.com), the Met on
   watercolour and dry brush (metmuseum.org), Jackson's guides to ink and brush pens.
+- 2026-12-04, built. Tuned by eye on the test sheet: Ink also has no second tip, little
+  angle jitter and solid opacity (opacity off pressure, small jitter); Watercolour and
+  Gouache scatter ≤ 0.15 and no second tip; Charcoal scatter ≤ 0.25, Chalk ≤ 0.4, Dry brush
+  ≤ 0.3; Spray's scatter can't fade out and has no wet edges. The tile-build limit is 25 ms
+  (fastest of 3; ~6-12 ms alone) so parallel tests don't flake. 83 unit tests, e2e passes.

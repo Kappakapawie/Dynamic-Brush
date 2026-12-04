@@ -204,6 +204,28 @@ try {
   await page.getByText('Download .abr brush').click()
   const file = await dl
   console.log('downloaded', file.suggestedFilename())
+  // spec 004: materials keep their identity; Texture is one material; Become… swaps the tool
+  await page.keyboard.press('Escape')
+  await page.goto(page.url())
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  const names = await page.getByTestId('material').locator('strong').allInnerTexts()
+  if (names.length !== 9 || !names.includes('Texture') || names.some((n) => /Bark|Stone|Crosshatch/.test(n))) fail(`start screen materials: ${names.join(', ')}`)
+  await page.getByTestId('material').filter({ hasText: 'Ink' }).first().click()
+  await page.waitForTimeout(300)
+  for (let round = 0; round < 5; round++) {
+    await cards.nth(1 + (round % 8)).locator('canvas').click({ position: { x: 20, y: 60 } })
+    await page.waitForTimeout(250)
+  }
+  const labels = await page.locator('[data-testid=card] .label').allInnerTexts()
+  if (labels.some((l) => !l.startsWith('Round tip'))) fail(`Ink: every card should keep a round tip after 5 rounds: ${labels.join(' | ')}`)
+  if (!(await page.locator('header .mat').innerText()).includes('Ink')) fail('top bar does not name the material')
+  await page.locator('.become[data-material="charcoal"]').click()
+  await page.waitForTimeout(300)
+  if (!(await page.locator('header .mat').innerText()).includes('Charcoal')) fail('Become Charcoal did not change the material')
+  const charLabels = await page.locator('[data-testid=card] .label').allInnerTexts()
+  if (charLabels.some((l) => !/^(Grainy|Torn) tip/.test(l))) fail(`Charcoal: every card needs a grainy or torn tip: ${charLabels.join(' | ')}`)
+  if (shots) await page.screenshot({ path: `${shots}/5-become.png` })
+  console.log('materials: ink kept 5 rounds; became charcoal')
   if (errors.length) fail('console errors:\n' + errors.join('\n'))
   else console.log('no console errors')
 } finally {

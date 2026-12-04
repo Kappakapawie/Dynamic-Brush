@@ -17,16 +17,29 @@ export const STEPS: { id: StepId; name: string; blurb: string }[] = [
 ]
 
 export const TIP_FORMS = ['round', 'ellipse', 'torn', 'bristly', 'grainy', 'splotch'] as const
-export const GRAIN_TYPES = [
-  'paper', 'watercolour', 'canvas', 'burlap', 'cardboard', 'bark', 'wood', 'stone', 'concrete',
-  'sand', 'cracked', 'crosshatch', 'hatching', 'stipple', 'sponge', 'fibre',
-] as const
+/** Textures in groups: realistic cards lean to the real surfaces, fantasy cards to patterns and nature. */
+export const GRAIN_GROUPS = {
+  paper: ['paper', 'watercolour', 'coldpress', 'laid', 'wrinkled', 'handmade', 'cardboard'],
+  fabric: ['canvas', 'burlap', 'fibre', 'linen', 'denim', 'felt', 'knit', 'mesh'],
+  natural: ['bark', 'wood', 'sand', 'cracked', 'sponge', 'leaf', 'grass', 'fur', 'cork', 'coral'],
+  mineral: ['stone', 'concrete', 'marble', 'granite', 'rust', 'terrazzo', 'plaster'],
+  pattern: ['crosshatch', 'hatching', 'stipple', 'halftone', 'woodcut', 'ripples', 'scales', 'honeycomb'],
+} as const
+export const GRAIN_TYPES = Object.values(GRAIN_GROUPS).flat() as readonly string[]
+/** Textures real tools meet (paper, fabric, mineral) and the rest (pattern, natural). */
+export const REAL_GRAINS: readonly string[] = [...GRAIN_GROUPS.paper, ...GRAIN_GROUPS.fabric, ...GRAIN_GROUPS.mineral]
+export const FANCY_GRAINS: readonly string[] = [...GRAIN_GROUPS.pattern, ...GRAIN_GROUPS.natural]
 
 /** Plain names for the card labels. */
 export const GRAIN_NAMES: Record<string, string> = {
   paper: 'paper', watercolour: 'watercolour paper', canvas: 'canvas', burlap: 'burlap', cardboard: 'cardboard',
   bark: 'tree bark', wood: 'wood grain', stone: 'stone', concrete: 'concrete', sand: 'sand', cracked: 'cracked earth',
   crosshatch: 'crosshatch', hatching: 'hatching', stipple: 'stipple', sponge: 'sponge', fibre: 'fibre',
+  coldpress: 'cold-press paper', laid: 'laid paper', wrinkled: 'wrinkled paper', handmade: 'handmade paper',
+  linen: 'linen', denim: 'denim', felt: 'felt', knit: 'knit', mesh: 'mesh',
+  leaf: 'leaf veins', grass: 'grass', fur: 'fur', cork: 'cork', coral: 'coral',
+  marble: 'marble', granite: 'granite', rust: 'rust', terrazzo: 'terrazzo', plaster: 'plaster',
+  halftone: 'halftone', woodcut: 'woodcut', ripples: 'ripples', scales: 'scales', honeycomb: 'honeycomb',
 }
 const TIP_NAMES: Record<string, string> = { round: 'Round', ellipse: 'Oval', torn: 'Torn', bristly: 'Bristle', grainy: 'Grainy', splotch: 'Blotchy' }
 
@@ -194,81 +207,3 @@ export function clampGene(g: Gene, v: GeneValue): GeneValue {
   return v
 }
 
-export const MATERIALS: { id: string; name: string; genes: Partial<Brush> }[] = [
-  { id: 'ink', name: 'Ink', genes: { tipForm: 'round', tipHardness: 0.9, tipRoughness: 0.1, spacing: 0.06, sizeControl: 'pressure', flow: 1 } },
-  {
-    id: 'charcoal', name: 'Charcoal',
-    genes: {
-      tipForm: 'grainy', tipHardness: 0.5, tipRoughness: 0.6, tipPorosity: 0.4, spacing: 0.1, angleJitter: 0.3,
-      grainOn: true, grainType: 'paper', grainMode: 'height', grainDepth: 0.7, opacityControl: 'pressure', flow: 0.7,
-    },
-  },
-  {
-    id: 'chalk', name: 'Chalk',
-    genes: {
-      tipForm: 'torn', tipHardness: 0.6, tipRoughness: 0.7, tipPorosity: 0.5, spacing: 0.15, roundness: 0.7,
-      grainOn: true, grainType: 'concrete', grainMode: 'subtract', grainDepth: 0.6, angleControl: 'direction',
-    },
-  },
-  {
-    id: 'drybrush', name: 'Dry brush',
-    genes: {
-      tipForm: 'bristly', tipHardness: 0.8, tipRoughness: 0.5, roundness: 0.5, spacing: 0.05, angleControl: 'direction',
-      grainOn: true, grainType: 'fibre', grainMode: 'linearHeight', grainDepth: 0.5, opacityControl: 'pressure',
-    },
-  },
-  {
-    id: 'gouache', name: 'Gouache',
-    genes: {
-      tipForm: 'splotch', tipHardness: 0.6, tipRoughness: 0.3, spacing: 0.08, flow: 0.5, wetEdges: true,
-      grainOn: true, grainType: 'canvas', grainMode: 'multiply', grainDepth: 0.3, colorOn: true, briJitter: 0.08, opacity: 0.9,
-    },
-  },
-  {
-    id: 'spray', name: 'Spray',
-    genes: {
-      tipForm: 'grainy', tipHardness: 0.2, tipPorosity: 0.8, tipDetail: 6, spacing: 0.25, scatter: 1.2, bothAxes: true, count: 3,
-      sizeJitter: 0.5, flow: 0.4, buildUp: true, sizeControl: 'off', flowControl: 'pressure',
-    },
-  },
-  {
-    id: 'bark', name: 'Bark rub',
-    genes: {
-      tipForm: 'torn', tipHardness: 0.7, tipRoughness: 0.5, spacing: 0.08, size: 40,
-      grainOn: true, grainType: 'bark', grainMode: 'subtract', grainDepth: 0.85, grainScale: 1.4, opacityControl: 'pressure', flow: 0.8,
-    },
-  },
-  {
-    id: 'stone', name: 'Stone',
-    genes: {
-      tipForm: 'splotch', tipHardness: 0.7, tipRoughness: 0.4, spacing: 0.1, size: 40,
-      grainOn: true, grainType: 'stone', grainMode: 'multiply', grainDepth: 0.75, grainScale: 1.2, colorOn: true, briJitter: 0.12,
-    },
-  },
-  {
-    id: 'crosshatch', name: 'Crosshatch',
-    genes: {
-      tipForm: 'round', tipHardness: 0.6, spacing: 0.08, size: 40,
-      grainOn: true, grainType: 'crosshatch', grainMode: 'height', grainDepth: 0.9, grainScale: 0.8, opacityControl: 'pressure', flow: 0.85,
-    },
-  },
-  {
-    id: 'watercolour', name: 'Watercolour',
-    genes: {
-      tipForm: 'splotch', tipHardness: 0.25, tipRoughness: 0.4, spacing: 0.06, flow: 0.35, wetEdges: true, size: 40,
-      grainOn: true, grainType: 'watercolour', grainMode: 'multiply', grainDepth: 0.5, colorOn: true, fgbgJitter: 0.3, colorPerTip: false,
-    },
-  },
-  {
-    id: 'pencil', name: 'Pencil',
-    genes: {
-      tipForm: 'grainy', tipHardness: 0.85, tipRoughness: 0.15, tipPorosity: 0.15, tipDetail: 7, spacing: 0.08, size: 8,
-      grainOn: true, grainType: 'paper', grainMode: 'height', grainDepth: 0.8, opacityControl: 'pressure', flow: 0.8,
-    },
-  },
-]
-
-export function materialBrush(id: string): Brush {
-  const m = MATERIALS.find((x) => x.id === id) ?? MATERIALS[0]
-  return { ...defaultBrush(), ...m.genes } as Brush
-}

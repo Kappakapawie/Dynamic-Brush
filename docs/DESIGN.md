@@ -9,7 +9,8 @@ imports, so they run in Node tests and in the browser alike.
 
 | Module | Job | Interface (seam) |
 |---|---|---|
-| `brush` | The genome: every setting, its range and default, grouped into steps | `Brush` type, `STEPS`, `defaultBrush(material)` |
+| `brush` | The genome: every setting, its range and default, grouped into steps; the 40 textures (`GRAIN_GROUPS`) | `Brush` type, `STEPS`, `defaultBrush()`, `GRAIN_TYPES` |
+| `material` | The real tools you start from, each with a signature of narrow bands (spec 004) | `MATERIALS`, `materialBrush(id)`, `anchor(brush)`, `become(brush, id)`, `materialOf(brush)` |
 | `random` | Seeded random numbers | `rng(seed)` |
 | `tip` / `grain` | Procedural texture tips and grain patterns from settings | `makeTip(brush.tip) -> Mask`, `makeGrain(brush.grain) -> Mask` (cached by settings) |
 | `stroke` | Path + brush + seed -> list of dabs (position, size, angle, roundness, flips, opacity, flow, colour, texture depth) applying spacing, Shape Dynamics, Scattering, controls (pressure, tilt, fade, direction) and Colour Dynamics | `planStroke(brush, path, seed) -> Dab[]` |
@@ -29,6 +30,28 @@ stamps the tip mask, scaled/rotated/squashed, at its flow. Stamps accumulate in 
 by a second tip (**dual brush**) and textured by the grain (**texture**, per tip or per
 stroke). The finished stroke buffer is composited onto the canvas with the brush's
 colour and blend mode. Colour dynamics vary the colour per dab.
+
+## Materials (spec 004)
+
+You start from a real tool: Ink, Pencil, Charcoal, Chalk, Dry brush, Gouache, Watercolour,
+Spray or Texture. Each material has a **signature**: the settings that make the real tool
+what it is, each with a narrow band (ink: round, hard, solid, no second tip, width follows
+pressure; watercolour: blotchy, soft, transparent, wet edges, little scatter; spray: soft
+scattered dots that build up; and so on, all in `MATERIALS`). The brush carries its
+material (`brush.material`, not a gene, not exported). Every bred card is **anchored**:
+signature settings that left their band are folded back inside it (not onto the edge, so
+they still vary), everything else explores freely. So an ink brush stays ink in every
+round, while texture, pattern, colour and spread change; fantasy cards go wild only in the
+free parts.
+
+**Become…** (side panel) swaps the material: the new material's signature, everything else
+kept, then a normal round around it (Back undoes it). Old saved brushes get the closest
+material when loaded.
+
+**Textures.** Texture is one material (no separate Bark/Stone/Crosshatch). There are 40
+procedural seamless 128 px textures in five groups (paper, fabric, natural, mineral,
+pattern). Realistic cards lean to real surfaces, fantasy cards to patterns and natural
+forms. `tools/material-sheet.ts` writes a test sheet to judge every material by eye.
 
 ## Evolution model
 

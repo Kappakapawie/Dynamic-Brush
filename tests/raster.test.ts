@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { defaultBrush, type Brush, MATERIALS, materialBrush } from '../src/engine/brush'
+import { defaultBrush, type Brush } from '../src/engine/brush'
+import { MATERIALS, materialBrush } from '../src/engine/material'
 import { makeGrain } from '../src/engine/grain'
 import { defaultPath, type Path, point } from '../src/engine/path'
 import { makeCanvas, renderStroke, textureMode } from '../src/engine/raster'

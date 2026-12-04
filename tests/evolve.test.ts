@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { GENES, genesOf, materialBrush, type StepId, STEPS } from '../src/engine/brush'
+import { GENES, genesOf, type StepId, STEPS } from '../src/engine/brush'
+import { materialBrush } from '../src/engine/material'
 import { ALL_STEPS, ASPECTS, breed, distance, exploreRound, fantasyScore, findSpecial, firstGeneration, MIN_INK, nudgesFor, OPPOSITE_NUDGE, stepsToVary } from '../src/engine/evolve'
 import { renderScene } from '../src/ui/scene'
 
@@ -183,11 +184,13 @@ describe('Explore rounds (every card its own experiment)', () => {
 describe('Work on', () => {
   const genesOfAspects = (ids: string[]) => ASPECTS.filter((a) => ids.includes(a.id)).flatMap((a) => a.steps).flatMap((st) => genesOf(st))
   it('changes the worked-on part on every card and nothing else', () => {
-    const { brushes, tags } = exploreRound([parent], [], 12, { depth: 5, work: ['shape'] })
+    // Texture leaves the tip free (Charcoal would only allow grainy or torn tips)
+    const tex = materialBrush('texture')
+    const { brushes, tags } = exploreRound([tex], [], 12, { depth: 5, work: ['shape'] })
     const others = genesOfAspects(['texture', 'motion', 'colour', 'flow'])
     brushes.slice(1).forEach((b, i) => {
-      for (const g of others) expect(b[g.id], `${tags[i + 1]}: ${g.id}`).toEqual(parent[g.id])
-      expect(distance(b, parent, genesOf('tip'))).toBeGreaterThan(0)
+      for (const g of others) expect(b[g.id], `${tags[i + 1]}: ${g.id}`).toEqual(tex[g.id])
+      expect(distance(b, tex, genesOf('tip'))).toBeGreaterThan(0)
     })
     expect(new Set(brushes.map((b) => b.tipForm)).size).toBeGreaterThanOrEqual(3)
     expect(tags.filter((t) => t === 'New shape').length).toBe(7)

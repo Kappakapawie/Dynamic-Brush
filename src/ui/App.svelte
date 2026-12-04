@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { type Brush, describe, genesOf, MATERIALS, materialBrush, type StepId, STEPS } from '../engine/brush'
+  import { type Brush, genesOf, type StepId, STEPS } from '../engine/brush'
+  import { become, MATERIAL_BY_ID, MATERIALS, materialBrush, materialOf } from '../engine/material'
   import { ASPECTS, breed, OPPOSITE_NUDGE, exploreRound, findSpecial, GENE_BY_ID_STEP, nudgesFor, placeByFantasy, stepsToVary, WORK_ASPECTS, workGenesOf } from '../engine/evolve'
   import type { Path } from '../engine/path'
   import { hashSeed } from '../engine/random'
@@ -90,6 +91,16 @@
   const seedOf = (i: number) => hashSeed(gen, i)
 
   const current = $derived(nodes.find((x) => x.id === currentId))
+  /** The material your brush belongs to (spec 004); every card stays inside its signature. */
+  const material = $derived(candidates[0] ? MATERIAL_BY_ID[materialOf(candidates[0])] : MATERIALS[0])
+  /** Brushes saved before materials existed get the closest one. */
+  const withMaterial = (b: Brush): Brush => (typeof b.material === 'string' && MATERIAL_BY_ID[b.material] ? b : { ...b, material: materialOf(b) })
+
+  /** Become another material: keep what you bred, take the new tool's signature, and explore around it. */
+  function becomeMaterial(id: string) {
+    if (!candidates[0] || id === material.id) return
+    breedFrom([become(candidates[0], id)])
+  }
 
   /** Show a new round of nine and record it in the undo tree as a child of the current round. */
   function setGeneration(kids: Brush[], kidTags: (string | null)[] = []) {
@@ -325,7 +336,7 @@
     heart = []
     hearted = false
     scribble = []
-    const round = exploreRound([s.brush], kept, hashSeed(gen, 91), { look: lookFor('tip'), depth: 0, lively })
+    const round = exploreRound([withMaterial(s.brush)], kept, hashSeed(gen, 91), { look: lookFor('tip'), depth: 0, lively })
     setGeneration(round.brushes, round.tags)
   }
 
@@ -335,6 +346,7 @@
     saved = (await get<Saved[]>('saved')) ?? []
     if (sess && Array.isArray(sess.candidates) && sess.candidates.length) {
       ;({ stepIdx, rounds, gen, candidates, visited, locks, fgHex, bgHex, paperHex, plain, simulate, scribble } = sess as never)
+      candidates = candidates.map(withMaterial)
       tags = (sess.tags as (string | null)[]) ?? []
       heart = (sess.heart as string[]) ?? []
       hearted = !!sess.hearted
@@ -344,7 +356,7 @@
       work = (sess.work as string[]) ?? []
       pushes = (sess.pushes as string[]) ?? []
       fine = !!sess.fine
-      nodes = (sess.nodes as Snap[]) ?? []
+      nodes = ((sess.nodes as Snap[]) ?? []).map((n) => ({ ...n, candidates: n.candidates.map(withMaterial) }))
       currentId = (sess.currentId as number) ?? nodes.at(-1)?.id ?? null
       started = true
     }
@@ -428,6 +440,7 @@
   <div class="brand"><span class="logo">◐</span> Dynamic Brush</div>
   {#if started}
     <span class="info muted">
+      <strong class="mat" title={`${material.name}: ${material.hint}. Every card stays ${material.name.toLowerCase()}; use Become… to change the tool`}>{material.name}</strong> ·
       {#if mode === 'explore'}{fine ? 'Fine-tune · small changes' : 'Click the brush you like'} · round {rounds + 1}
       {:else}{step.name} · round {rounds + 1}{lap > 1 ? ` · lap ${lap}` : ''}{/if}
     </span>
@@ -480,10 +493,10 @@
     <p class="lead">Pick a starting material. You get nine different brushes; click the one you like, and the next nine grow from it.</p>
     <div class="materials">
       {#each MATERIALS as m (m.id)}
-        <button class="material" onclick={() => start(m.id)} data-testid="material" title={`Start from ${m.name}: ${describe(materialBrush(m.id))}. You get nine brushes grown from it`}>
+        <button class="material" onclick={() => start(m.id)} data-testid="material" title={`Start from ${m.name}: ${m.hint}. Every card stays ${m.name.toLowerCase()}, with new textures, colour and more around it`}>
           <canvas use:materialPreview={m.id} aria-hidden="true"></canvas>
           <strong>{m.name}</strong>
-          <span class="muted">{describe(materialBrush(m.id))}</span>
+          <span class="muted">{m.hint}</span>
         </button>
       {/each}
     </div>
@@ -544,6 +557,16 @@
             {/if}
           </section>
         {/if}
+
+        <section>
+          <h4 title="Your tool. Every card keeps what makes it this tool; Become… swaps the tool and keeps what you bred (texture, colour, spread)">Material · {material.name}</h4>
+          <div class="chips">
+            {#each MATERIALS.filter((m) => m.id !== material.id) as m (m.id)}
+              <button class="chip become" data-material={m.id} onclick={() => becomeMaterial(m.id)} title={`Become ${m.name}: ${m.hint}. Keeps your texture, colour and spread`}>{m.name}</button>
+            {/each}
+          </div>
+          <p class="legend muted">Become… another tool, keeping what you bred</p>
+        </section>
 
         <section>
           <h4 title="Push the brush in a direction. Switch on as many as you like; they work from the next card you click">Push · click to switch on</h4>
@@ -644,6 +667,7 @@
   .brand { font-weight: 700; font-size: 16px; letter-spacing: 0.01em; display: flex; gap: 8px; align-items: center; margin-right: 6px; }
   .logo { color: var(--accent); font-size: 20px; }
   .info { font-size: 13px; margin-right: 4px; }
+  .info .mat { color: var(--accent); font-weight: 600; }
   .grow { flex: 1; }
   .group { display: flex; gap: 6px; padding-left: 10px; margin-left: 4px; border-left: 1px solid var(--line); }
   .colourrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 16px; border-bottom: 1px solid var(--line); font-size: 13px; min-height: 42px; }

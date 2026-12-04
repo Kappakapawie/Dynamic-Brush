@@ -1,4 +1,5 @@
-import { type Brush, clampGene, GENE_BY_ID, type Gene, genesOf, type StepId } from './brush'
+import { type Brush, clampGene, FANCY_GRAINS, GENE_BY_ID, type Gene, genesOf, REAL_GRAINS, type StepId } from './brush'
+import { anchor } from './material'
 import { rng, type Rng } from './random'
 
 /** Word nudges: named directions in settings space. Only genes of the current step apply. */
@@ -148,7 +149,9 @@ function tame(c: Brush, genes: Gene[], loose = 0) {
   if (may.has('purity')) { const p = 0.2 + loose * 0.8; c.purity = Math.max(-p, Math.min(p, num(c, 'purity'))) }
   cap('scatter', 0.35); cap('count', 2); cap('countJitter', 0.2); cap('sizeJitter', 0.3); cap('angleJitter', 0.15); cap('roundJitter', 0.2)
   cap('spacing', 0.3); cap('dualScatter', 0.8); cap('opacityJitter', 0.2); cap('flowJitter', 0.2)
-  if (loose >= 0.5) return // modes and flips are allowed once a round is loose enough
+  if (loose >= 0.5) return // modes, flips and fancy textures are allowed once a round is loose enough
+  // realistic cards meet real surfaces (paper, fabric, stone), not patterns or bark
+  if (may.has('grainType') && FANCY_GRAINS.includes(c.grainType as string)) c.grainType = REAL_GRAINS[FANCY_GRAINS.indexOf(c.grainType as string) % REAL_GRAINS.length]
   if (may.has('flipXJitter')) c.flipXJitter = false
   if (may.has('flipYJitter')) c.flipYJitter = false
   if (may.has('blendMode') && EXOTIC_BLEND.has(c.blendMode as string)) c.blendMode = 'multiply'
@@ -174,6 +177,7 @@ function craze(c: Brush, genes: Gene[], r: Rng, heat = 1) {
     () => { if (heat >= 0.4) set('grainMode', r.pick([...EXOTIC_TEXTURE])); else set('grainDepth', Math.min(1, num(c, 'grainDepth') + 0.3)) },
     () => { set('dualOn', true); set('dualScatter', (0.6 + r.next()) * k); if (heat >= 0.5) set('dualMode', r.pick([...EXOTIC_DUAL])) },
     () => { set('colorOn', true); set('fgbgJitter', (0.4 + r.next() * 0.6) * k); set('briJitter', (0.15 + r.next() * 0.5) * k) },
+    () => { set('grainOn', true); set('grainType', r.pick(FANCY_GRAINS)) },
   ]
   const n = heat < 0.25 ? 1 : 2 + r.int(1 + Math.round(heat * 2))
   for (let t = 0; t < n; t++) r.pick(traits)()
@@ -361,7 +365,7 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
   const looks = opts.look ? [opts.look(out[0])] : null
   // a parent that barely paints: the new cards grow from a repaired copy (card 0 stays as it is)
   if (looks && opts.look && inkOf(looks[0]) < MIN_INK) {
-    const fixed = repairInk(parents[0], opts.look, MIN_INK, new Set(genes.map((g) => g.id))).b
+    const fixed = anchor(repairInk(parents[0], opts.look, MIN_INK, new Set(genes.map((g) => g.id))).b)
     parents = [fixed, ...parents.slice(1)]
   }
   // a card that barely paints is a wasted choice: needs at least 60% of the parent's paint
@@ -387,6 +391,7 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
       else if (slot?.mood === 'mid') tame(c, slotGenes, 0.15 + 0.85 * heat)
       else if (slot?.mood === 'fantasy') { tame(c, slotGenes, 0.35 + 0.65 * heat); craze(c, slotGenes, r, heat) }
       for (const id of slot?.enable ?? []) if (slotGenes.some((g) => g.id === id)) c[id] = true
+      anchor(c) // the material's signature always wins: an ink brush stays ink (spec 004)
       const cLook = opts.look?.(c)
       let d = Math.min(...out.map((o, j) => (looks && cLook ? pixelDistance(looks[j], cLook) : distance(o, c, slotGenes))))
       if (opts.lively && cLook) d += liveliness(cLook) * LIVELY_WEIGHT
@@ -396,9 +401,10 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
     // still too faint after every try (a faint parent): repair it rather than pass it on
     if (looks && opts.look && inkOf(bestLook!) < minInk) {
       ({ b: best, look: bestLook } = repairInk(best!, opts.look, minInk, new Set(slotGenes.map((g) => g.id))))
+      if (best!.material) { anchor(best!); bestLook = opts.look(best!) }
       // last resort: a small, safe variation of the parent
       for (let t = 0; t < 6 && inkOf(bestLook!) < minInk; t++) {
-        const c = child(parents, slotGenes, 0.15, undefined, slotSteps, locks, r)
+        const c = anchor(child(parents, slotGenes, 0.15, undefined, slotSteps, locks, r))
         const cl = opts.look(c)
         if (inkOf(cl) > inkOf(bestLook!)) { best = c; bestLook = cl }
       }
@@ -408,6 +414,7 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
     if (distance(best!, out[0], slotGenes) === 0 && slotGenes.length > 0) {
       const g = r.pick(slotGenes)
       best![g.id] = g.kind === 'bool' ? !best![g.id] : reroll(g, r)
+      anchor(best!)
     }
     out.push(best!)
   }
