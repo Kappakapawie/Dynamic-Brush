@@ -25,6 +25,8 @@ export const ASPECT_HINTS: Record<string, string> = {
   motion: 'Motion: spacing, scatter and jitter, and what pressure, tilt and direction do',
   colour: 'Colour: how the colour shifts along the stroke',
   flow: 'Flow: opacity, flow, wet edges and how the stroke blends with paint below',
+  spread: 'Spread: how far the dabs fly off the line you draw, and how many there are; tight on the left, wide on the right',
+  jitter: 'Jitter: how much each dab\'s size, angle and roundness wander; tidy on the left, wild on the right',
 }
 
 /** What a card's tag means. */

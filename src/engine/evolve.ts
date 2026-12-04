@@ -32,6 +32,28 @@ export const ASPECTS: { id: string; label: string; steps: StepId[] }[] = [
   { id: 'flow', label: 'Flow', steps: ['flow'] },
 ]
 
+/**
+ * Smaller parts you can "Work on" on their own (they live inside Motion). Working on one
+ * changes only its settings, even while Motion is kept.
+ */
+export const DETAIL_ASPECTS: { id: string; label: string; genes: string[] }[] = [
+  { id: 'spread', label: 'Spread', genes: ['scatter', 'bothAxes', 'count', 'countJitter', 'scatterControl'] },
+  { id: 'jitter', label: 'Jitter', genes: ['sizeJitter', 'minDiameter', 'angleJitter', 'roundJitter', 'minRoundness', 'flipXJitter', 'flipYJitter'] },
+]
+
+/** Everything the "Work on" row offers: the five parts plus the detail parts. */
+export const WORK_ASPECTS: { id: string; label: string }[] = [...ASPECTS, ...DETAIL_ASPECTS]
+
+/** The step a gene belongs to (for the nudges shown while working on something). */
+export const GENE_BY_ID_STEP = (id: string): StepId => GENE_BY_ID[id].step
+
+/** Gene ids of the given work aspects (parts or details). */
+export function workGenesOf(ids: readonly string[]): string[] {
+  const out = ASPECTS.filter((a) => ids.includes(a.id)).flatMap((a) => a.steps).flatMap((st) => genesOf(st)).map((g) => g.id)
+  for (const d of DETAIL_ASPECTS) if (ids.includes(d.id)) out.push(...d.genes)
+  return [...new Set(out)]
+}
+
 export type BreedOptions = {
   /** The step, or several steps (Explore varies every step that is not kept). */
   step: StepId | readonly StepId[]
@@ -490,10 +512,11 @@ export function exploreRound(parents: Brush[], kept: readonly string[], seed: nu
   const plan: PlanSlot[] = []
   const tags: string[] = []
   // Work on: every card changes the chosen parts (a new character in each), nothing else
-  const work = (opts.work ?? []).filter((a) => !kept.includes(a) && !heart.includes(a))
-  const workGenes = aspectGenes(work).filter((g) => !GENE_BY_ID[g].fixed)
+  // details (spread, jitter) may be worked on even inside a kept part; whole parts only when not kept
+  const work = (opts.work ?? []).filter((a) => DETAIL_ASPECTS.some((d) => d.id === a) || (!kept.includes(a) && !heart.includes(a)))
+  const workGenes = workGenesOf(work).filter((g) => !GENE_BY_ID[g].fixed)
   if (workGenes.length) {
-    const label = 'New ' + ASPECTS.filter((a) => work.includes(a.id)).map((a) => a.label.toLowerCase()).join(' + ')
+    const label = 'New ' + WORK_ASPECTS.filter((a) => work.includes(a.id)).map((a) => a.label.toLowerCase()).join(' + ')
     plan.push({ steps: [], genes: workGenes, strength: 0.4 }); tags.push(`Slightly ${label.toLowerCase()}`)
     while (plan.length < 8) { plan.push({ steps: [], genes: workGenes, strength: WILD, spice: (opts.depth ?? WILD_ROUNDS) < WILD_ROUNDS }); tags.push(label) }
     const heat = Math.min(1, (opts.depth ?? RAMP_ROUNDS) / RAMP_ROUNDS)

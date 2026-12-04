@@ -63,7 +63,10 @@ a flatter tip, and so on); the Motion demo stroke tilts the pen so tilt controls
 strongly (a new character in each: tip form, texture type...), and everything else stays
 as your brush. One close card ("Slightly new ..."), seven "New ..." cards, still placed
 realistic to fantasy. A part is either kept or worked on, never both; ♥ parts are not
-worked on.
+worked on. Work on also offers two details inside Motion (`DETAIL_ASPECTS`): Spread
+(scatter, both axes, count) and Jitter (size, angle and roundness jitter, flips). Working
+on a detail changes only its settings, even while Motion is kept; with the realistic to
+fantasy placement it runs tight (left) to wide (right).
 
 **Realistic to fantasy, left to right.** Every Explore round (and Fine-tune and Surprise
 me in Explore) runs from brushes that behave like real art tools on the left to ones that

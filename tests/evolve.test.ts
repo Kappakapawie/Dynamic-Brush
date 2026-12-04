@@ -178,6 +178,18 @@ describe('Work on', () => {
     expect(new Set(brushes.map((b) => b.tipForm)).size).toBeGreaterThanOrEqual(3)
     expect(tags.filter((t) => t === 'New shape').length).toBe(7)
   })
+  it('works on spread alone, even while Motion is kept: tight on the left, wide on the right', () => {
+    const spread = ['scatter', 'bothAxes', 'count', 'countJitter', 'scatterControl']
+    let left = 0, right = 0
+    for (const seed of [21, 22, 23]) {
+      const { brushes, tags } = exploreRound([parent], ['motion'], seed, { depth: 5, work: ['spread'] })
+      for (const b of brushes) for (const g of GENES) if (!spread.includes(g.id)) expect(b[g.id], g.id).toEqual(parent[g.id])
+      expect(tags.filter((t) => t === 'New spread').length).toBe(7)
+      left += (brushes[3].scatter as number) + (brushes[6].scatter as number)
+      right += (brushes[5].scatter as number) + (brushes[8].scatter as number)
+    }
+    expect(right).toBeGreaterThan(left)
+  })
   it('never works on a kept part', () => {
     const { brushes } = exploreRound([parent], ['shape'], 13, { depth: 5, work: ['shape', 'texture'] })
     for (const b of brushes) for (const g of genesOf('tip')) expect(b[g.id]).toEqual(parent[g.id])

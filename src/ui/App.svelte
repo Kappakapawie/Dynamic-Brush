@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { type Brush, describe, genesOf, MATERIALS, materialBrush, type StepId, STEPS } from '../engine/brush'
-  import { ASPECTS, breed, exploreRound, findSpecial, nudgesFor, placeByFantasy, stepsToVary } from '../engine/evolve'
+  import { ASPECTS, breed, exploreRound, findSpecial, GENE_BY_ID_STEP, nudgesFor, placeByFantasy, stepsToVary, WORK_ASPECTS, workGenesOf } from '../engine/evolve'
   import type { Path } from '../engine/path'
   import { hashSeed } from '../engine/random'
   import BigCanvas from './BigCanvas.svelte'
@@ -78,7 +78,7 @@
   const bg = $derived(hexToRgb(bgHex))
   const sceneStep = $derived<StepId>(mode === 'steps' ? step.id : 'tip')
   const scene = $derived({ fg, bg, paper: hexToRgb(paperHex), plain, step: sceneStep, scribble })
-  const varySteps = $derived<StepId[]>(mode === 'explore' ? (work.length ? ASPECTS.filter((a) => work.includes(a.id)).flatMap((a) => a.steps) : stepsToVary(kept)) : [step.id])
+  const varySteps = $derived<StepId[]>(mode === 'explore' ? (work.length ? [...new Set(workGenesOf(work).map(GENE_BY_ID_STEP))] : stepsToVary(kept)) : [step.id])
   const nudges = $derived(nudgesFor(varySteps))
   const stepGenes = $derived(genesOf(step.id))
   const lastRender = $derived(renderMs.length === 9 ? Math.round(renderMs.reduce((a, b) => a + b, 0)) : null)
@@ -246,7 +246,7 @@
   /** Work on: every card changes this part strongly (and it is no longer kept). */
   function toggleWork(id: string) {
     work = work.includes(id) ? work.filter((x) => x !== id) : [...work, id]
-    kept = kept.filter((x) => x !== id)
+    kept = kept.filter((x) => x !== id) // details (spread, jitter) leave a kept Motion kept
   }
 
   function toggleLock(id: string) {
@@ -462,7 +462,7 @@
       </div>
       <div class="keeps" aria-label="Work on">
         <span class="muted" title="Work on: parts every card must change, while the rest stays">Work on:</span>
-        {#each ASPECTS as a (a.id)}
+        {#each WORK_ASPECTS as a (a.id)}
           <button class="chip work" class:working={work.includes(a.id)} onclick={() => toggleWork(a.id)} title={`${ASPECT_HINTS[a.id]}. ${work.includes(a.id) ? 'Working on it: every card changes it, the rest stays. Click to stop' : 'Click to make every card change it and keep the rest'}`}>
             {work.includes(a.id) ? '✎' : ''} {a.label}
           </button>
