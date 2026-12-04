@@ -61,6 +61,26 @@ soft, scattered build-up of fine dots.
 Note: today's Gouache has wet edges on; the research says gouache is opaque, matte and crisp,
 so wet edges move to Watercolour only.
 
+## Many more textures
+
+Today there are 16 textures (paper, watercolour paper, canvas, burlap, cardboard, tree bark,
+wood grain, stone, concrete, sand, cracked earth, crosshatch, hatching, stipple, sponge,
+fibre). Add 24 more, to 40, so Texture rounds and every material's free texture keep finding
+new surfaces:
+
+| Group | New textures |
+|---|---|
+| Paper | rough cold-press, laid paper (fine lines), wrinkled paper, handmade (fibres + flecks) |
+| Fabric | linen, denim twill, felt, knit, mesh/net |
+| Natural | leaf veins, grass blades, fur/hair, cork, coral/foam |
+| Mineral | marble veins, granite speckle, rust/patina, terrazzo, plaster |
+| Pattern | halftone dots, woodcut lines, ripples/waves, scales, honeycomb |
+
+Each is a seamless 128 px tile (the same rule as today, so it exports into the .abr as a
+pattern) with a plain name on the card label. Texture choice weights: the Texture material
+and wild rounds pick from all 40; realistic cards lean to paper, fabric and mineral, fantasy
+cards to pattern and natural.
+
 ## User stories
 
 - As an artist who picked Ink, every round shows ink brushes: crisp, solid, pressure-weighted,
@@ -97,6 +117,9 @@ so wet edges move to Watercolour only.
   `become` keeps free genes and lands inside the new bands. Texture rounds show at least 4
   different texture types in nine cards over the first rounds. Faint-brush floor still holds.
 - Old saved brushes load and get a material.
+- Textures: every texture tiles seamlessly (left edge matches right, top matches bottom);
+  all 40 look different from each other (pairwise image difference above a floor); building
+  one tile stays under 15 ms.
 - e2e: start from Ink, breed 5 rounds, every card's tip is round and hard; Become… Charcoal
   keeps the texture type of the current brush; start screen has 9 materials incl. Texture and
   no Bark/Stone/Crosshatch.
@@ -110,6 +133,8 @@ so wet edges move to Watercolour only.
 
 ## Comments
 
+- 2026-12-04, user: "way more textures the brush can choose from": added the texture
+  section (16 → 40).
 - 2026-12-04, grill: jump between brushes = swap the material keeping what you bred; narrow
   bands; today's material list with Texture as one; fantasy is wild but still the tool.
 - Research sources: Adobe Photoshop help on textured and dual brush settings
