@@ -3,6 +3,7 @@
 Format: `- [source, YYYY-MM-DD] item`, newest at the top.
 
 
+- [user, 2026-12-04] Wet mixing (M4) as ONE wetness scale, like oil paint: very wet = runny (floods, blends, runs down), wet = smears and mixes, firm = a little pick-up with edges and bristle marks, dry = just paints over. Throwaway demo published to choose by eye; export target (Photoshop Mixer Brush) still to settle.
 - [spec 003, 2026-12-03] Optional colourful underpainting behind cards (prototype in `tools/explore-sheet.ts`; the user preferred the strips)
 - [build, 2026-12-03] G3 is just met on a laptop (95-156 ms for nine cards in Node). If it slips (bigger cards, high-DPI, iPad), render cards in a pool of Web Workers.
 - [build, 2026-12-03] Calibrate texture modes, dual brush modes and wet edges against Photoshop (M2), with the user exporting reference strokes.
