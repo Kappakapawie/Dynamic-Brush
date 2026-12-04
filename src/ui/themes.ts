@@ -21,6 +21,15 @@ export const THEMES: Theme[] = [
   { id: 'jungle', name: 'Jungle', fg: '#145a32', bg: '#f4c430', paper: '#f2f0e1', hint: 'Deep leaf green and toucan yellow' },
 ]
 
+/** Shuffle: how long each palette shows before the next one. */
+export const SHUFFLE_MS = 3000
+
+/** The theme after the current colours (the first one if they match none). */
+export function nextTheme(fg: string, bg: string, paper: string): Theme {
+  const i = THEMES.findIndex((t) => t.fg === fg.toLowerCase() && t.bg === bg.toLowerCase() && t.paper === paper.toLowerCase())
+  return THEMES[(i + 1) % THEMES.length]
+}
+
 /** A random harmonious theme: two hues 120-180° apart, light or dark paper. */
 export function randomTheme(seed: number): Theme {
   const r = (k: number) => { const x = Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x) }

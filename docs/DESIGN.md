@@ -121,7 +121,8 @@ Several picks: uniform crossover, then variation. Word nudges are named directio
 The breeding screen puts the nine cards first: on a laptop all nine fit without scrolling
 (the card board shrinks with the window height). The top bar holds Back, History, the
 scribble reset, Surprise me, Save, and one group of My brushes, New and Done · Export. Under
-it an always-visible colour row: Brush, Second and Paper pickers, the themes as swatch
+it an always-visible colour row: 🔀 Shuffle (loops through the palettes every `SHUFFLE_MS`,
+3 s, until switched off or a colour is picked), Brush, Second and Paper pickers, the themes as swatch
 buttons (name on hover, the active theme's name next to them), 🎲 and Plain paper. A side
 panel holds the steering:
 

@@ -55,6 +55,15 @@ try {
   if ((await pixels(1)) === plainBefore) fail('theme: cards did not change colour')
   if (shots) await page.screenshot({ path: `${shots}/1b-theme.png` })
   await page.locator('.theme[data-theme="ink"]').click()
+  // shuffle loops through the palettes until a palette is picked
+  await page.locator('.shuffle').click()
+  const name1 = await page.locator('.themename').innerText()
+  await page.waitForTimeout(3300)
+  const name2 = await page.locator('.themename').innerText()
+  if (name1 === name2) fail(`shuffle: palette did not change (${name1})`)
+  console.log('shuffle:', name1, '→', name2)
+  await page.locator('.theme[data-theme="ink"]').click()
+  if ((await page.locator('.shuffle').getAttribute('aria-pressed')) !== 'false') fail('shuffle: picking a theme did not stop it')
   // pushes: switch on several at once, an opposite switches its partner off, they act on the next round
   const push = (id) => page.locator(`.push[data-push="${id}"]`)
   const isOn = async (id) => (await push(id).getAttribute('class')).includes('working')
