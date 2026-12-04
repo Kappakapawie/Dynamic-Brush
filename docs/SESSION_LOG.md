@@ -2,6 +2,18 @@
 
 Newest at the top. Each entry: date, done, next, blockers, spec status.
 
+## 2026-12-04 (UX pass)
+
+- **Done:** Downloads in the claude.ai artifact (downloads capability, .abr in a .zip;
+  decision 0016). New screen layout (decision 0015): side panel with Steer (Keep and Work on
+  in one cycling chip row), Push ▾ menu with what each push does, Options; Colours ▾ menu in
+  the top bar; all nine cards fit a 1366×768 laptop; phone: folding Steer bar, 2 columns,
+  stacked card buttons. e2e checks the menus, the Steer cycle and that card 9 fits. 63 tests.
+- **Next:** The user tries the new layout and the zip download on claude.ai. M2 Photoshop
+  side-by-side check.
+- **Blockers:** None.
+- **Spec status:** 003 done; this pass was small changes, no spec.
+
 ## 2026-12-03
 
 - **Done:** Bootstrap (skills, docs). Grill and spec 001 (breed and test) with tickets.

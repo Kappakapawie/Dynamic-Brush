@@ -204,6 +204,7 @@
     background: var(--card);
     box-shadow: 0 0 0 1px var(--line);
     transition: box-shadow 0.15s;
+    container-type: inline-size;
   }
   .card:hover { box-shadow: 0 0 0 1px var(--accent-dim); }
   .card.current { box-shadow: 0 0 0 2px var(--accent); }
@@ -220,7 +221,7 @@
     padding: 2px 8px; border-radius: 99px; background: rgba(20, 19, 24, 0.62); color: #f3f0ea; cursor: help;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .tools { position: absolute; right: 6px; top: 6px; display: flex; gap: 4px; opacity: 0.0; transition: opacity 0.15s; }
+  .tools { position: absolute; right: 6px; top: 6px; display: flex; gap: 4px; opacity: 0.75; transition: opacity 0.15s; }
   .card:hover .tools, .card.selected .tools, .card:focus-within .tools { opacity: 1; }
   @media (hover: none) { .tools { opacity: 1; } }
   .icon {
@@ -229,4 +230,11 @@
   }
   .icon:hover { background: rgba(20, 22, 28, 0.92); }
   .icon.on { background: var(--select); color: #111; }
+  /* small cards (phones): the buttons stack down the right edge, the label hides (it is still the tooltip) */
+  @container (max-width: 240px) {
+    .tools { flex-direction: column; gap: 3px; right: 4px; top: 4px; }
+    .icon { width: 22px; height: 22px; font-size: 11px; border-radius: 6px; }
+    .badge { left: 5px; top: 5px; font-size: 10px; padding: 1px 6px; }
+    .label { display: none; }
+  }
 </style>

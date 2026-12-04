@@ -249,6 +249,36 @@
     kept = kept.filter((x) => x !== id) // details (spread, jitter) leave a kept Motion kept
   }
 
+  /** Steer chip: one row instead of Keep + Work on. Main parts cycle free → 🔒 keep → ✎ work on → free;
+   *  the details (spread, jitter) only have free → ✎ work on. */
+  const isDetail = (id: string) => !ASPECTS.some((a) => a.id === id)
+  const steerState = (id: string): 'free' | 'keep' | 'work' => (work.includes(id) ? 'work' : kept.includes(id) ? 'keep' : 'free')
+  function cycleSteer(id: string) {
+    const st = steerState(id)
+    if (st === 'work') work = work.filter((x) => x !== id)
+    else if (st === 'keep' || isDetail(id)) toggleWork(id)
+    else {
+      const before = kept.length
+      toggleKeep(id)
+      if (kept.length === before) toggleWork(id) // everything else is kept: it can only be worked on
+    }
+  }
+  function steerHint(id: string): string {
+    const st = steerState(id)
+    const now = st === 'keep' ? 'Now 🔒 kept: stays exactly as it is on every card.'
+      : st === 'work' ? 'Now ✎ worked on: every card changes it, the rest stays.'
+      : 'Now free: it may change, like everything else.'
+    const next = st === 'free' ? (isDetail(id) ? 'Click to work on it' : 'Click to keep it') : st === 'keep' ? 'Click to work on it instead' : 'Click to set it free'
+    return `${ASPECT_HINTS[id]}. ${now} ${next}`
+  }
+
+  /** Drop-down menus in the top bar and the side panel. */
+  let menu = $state<'colours' | 'push' | null>(null)
+  let steerOpen = $state(false)
+  function closeMenus(e: PointerEvent) {
+    if (menu && !(e.target as HTMLElement).closest('.menuwrap')) menu = null
+  }
+
   function toggleLock(id: string) {
     locks = locks.includes(id) ? locks.filter((x) => x !== id) : [...locks, id]
   }
@@ -343,33 +373,68 @@
   }
 </script>
 
-<svelte:window onkeydown={keys} />
+<svelte:window onkeydown={keys} onpointerdown={closeMenus} />
+
+{#snippet coloursMenu()}
+  <div class="menuwrap">
+    <button class="trigger" class:on={menu === 'colours'} onclick={() => (menu = menu === 'colours' ? null : 'colours')} aria-expanded={menu === 'colours'} title="Colours: the brush colour, second colour and paper, or a whole colour theme">
+      <span class="sw" style:background={paperHex}><i style:background={fgHex}></i><i style:background={bgHex}></i></span> Colours ▾
+    </button>
+    {#if menu === 'colours'}
+      <div class="pop colourpop" role="dialog" aria-label="Colours">
+        <div class="pickers">
+          <label title="Brush colour: what the brush paints with (Photoshop's foreground colour)"><input type="color" bind:value={fgHex} /> Brush colour</label>
+          <label title="Second colour: used when the colour mixes along the stroke, for the test strip and the second stroke (Photoshop's background colour)"><input type="color" bind:value={bgHex} /> Second colour</label>
+          <label title="Paper: the colour you paint on"><input type="color" bind:value={paperHex} /> Paper</label>
+        </div>
+        <h4 title="Colour themes: one click sets the brush colour, second colour and paper">Themes</h4>
+        <div class="themes">
+          {#each THEMES as t (t.id)}
+            <button class="theme" class:on={isTheme(t)} onclick={() => applyTheme(t)} title={`${t.name}: ${t.hint}`}>
+              <span class="sw" style:background={t.paper}><i style:background={t.fg}></i><i style:background={t.bg}></i></span>{t.name}
+            </button>
+          {/each}
+          <button class="theme" onclick={() => applyTheme(randomTheme(Date.now() & 0xffff))} title="Surprise: a random colour pair that goes together">🎲 Surprise</button>
+        </div>
+        <h4>Cards</h4>
+        <label class="check" title="Plain: one stroke on plain paper, without the colour strips and the second stroke"><input type="checkbox" bind:checked={plain} /> Plain paper (no test strips)</label>
+      </div>
+    {/if}
+  </div>
+{/snippet}
 
 <header>
   <div class="brand"><span class="logo">◐</span> Dynamic Brush</div>
-  <div class="colours">
-    <label class="check" title="Plain: one stroke on plain paper, without the colour strips and the second stroke"><input type="checkbox" bind:checked={plain} /> Plain</label>
-    <label class="check" title="With a mouse, slow strokes press harder"><input type="checkbox" bind:checked={simulate} /> Mouse pressure</label>
-  </div>
-  <div class="right">
-    <button onclick={() => (showLibrary = !showLibrary)} title="Brushes you saved: continue breeding or export them">My brushes ({saved.length})</button>
-    {#if started}<button onclick={() => (started = false)} title="Start a new brush from a material (your history and saved brushes stay)">New</button>{/if}
-  </div>
+  {#if started}
+    <span class="info muted">
+      {#if mode === 'explore'}{fine ? 'Fine-tune · small changes' : 'Click the brush you like'} · round {rounds + 1}
+      {:else}{step.name} · round {rounds + 1}{lap > 1 ? ` · lap ${lap}` : ''}{/if}
+    </span>
+    <button onclick={back} disabled={current?.parent == null} title="Back to the round before (Backspace)">↶ Back</button>
+    <button class:on={showTree} onclick={() => (showTree = !showTree)} title="Every brush you chose; click one to go back to it">History ({nodes.length})</button>
+  {/if}
+  <span class="grow"></span>
+  {#if started && scribble.length}<button class="scribbling" onclick={() => (scribble = [])} title="The cards are showing your own drawing. Click to go back to the standard test stroke">✎ Your scribble · ✕ Default stroke</button>{/if}
+  {#if started && selected.length >= 2}<button class="primary" onclick={cross} title="Mix the selected brushes into nine new ones">Cross {selected.length}</button>{/if}
+  {@render coloursMenu()}
+  {#if started}
+    <button onclick={explore} title="Nine wild new brushes (E)">✦ Surprise me</button>
+    {#if naming === null}
+      <button onclick={() => (naming = `Brush ${saved.length + 1}`)} title="Save your brush to My brushes">Save</button>
+    {:else}
+      <form class="save" onsubmit={(e) => { e.preventDefault(); saveCurrent() }}>
+        <input id="save-name" bind:value={naming} aria-label="Brush name" title="Name for the saved brush" />
+        <button class="primary" type="submit" title="Save with this name">Save</button>
+        <button type="button" onclick={() => (naming = null)} aria-label="Cancel" title="Don't save">✕</button>
+      </form>
+    {/if}
+  {/if}
+  <button onclick={() => (showLibrary = !showLibrary)} title="Brushes you saved: continue breeding or export them">My brushes ({saved.length})</button>
+  {#if started}
+    <button onclick={() => (started = false)} title="Start a new brush from a material (your history and saved brushes stay)">New</button>
+    <button class="primary" onclick={() => (exporting = candidates[0])} title="Download your brush for Photoshop (.abr)">Done · Export</button>
+  {/if}
 </header>
-
-<section class="colourbar" aria-label="Colours">
-  <label title="Brush colour: what the brush paints with (Photoshop's foreground colour)">Brush colour <input type="color" bind:value={fgHex} /></label>
-  <label title="Second colour: used when the colour mixes along the stroke, for the test strip and the second stroke (Photoshop's background colour)">Second colour <input type="color" bind:value={bgHex} /></label>
-  <label title="Paper: the colour you paint on">Paper <input type="color" bind:value={paperHex} /></label>
-  <span class="sep" aria-hidden="true"></span>
-  <span class="muted" title="Colour themes: one click sets the brush colour, second colour and paper">Themes:</span>
-  {#each THEMES as t (t.id)}
-    <button class="theme" class:on={isTheme(t)} onclick={() => applyTheme(t)} title={`${t.name}: ${t.hint}`}>
-      <span class="sw" style:background={t.paper}><i style:background={t.fg}></i><i style:background={t.bg}></i></span>{t.name}
-    </button>
-  {/each}
-  <button class="theme" onclick={() => applyTheme(randomTheme(Date.now() & 0xffff))} title="Surprise: a random colour pair that goes together">🎲 Surprise</button>
-</section>
 
 {#if showLibrary}
   <section class="library">
@@ -401,127 +466,133 @@
     </div>
   </main>
 {:else}
-  <div class="modes">
-    <button class="mode" class:active={mode === 'explore'} onclick={() => setMode('explore')} title="Explore: nine whole brushes every round; click the one you like">Explore</button>
-    <button class="mode" class:active={mode === 'steps'} onclick={() => setMode('steps')} title="Advanced: vary one group of Photoshop settings at a time">Step by step (advanced)</button>
-  </div>
-  {#if mode === 'steps'}
-  <nav class="steps" aria-label="Steps">
-    {#each STEPS as st, k (st.id)}
-      <button class="step" class:active={k === stepIdx} class:seen={visited.includes(k)} onclick={() => gotoStep(k)} title={`${st.name}: ${st.blurb}`}>
-        <span class="n">{k + 1}</span>{st.name}
+  <div class="layout">
+    <aside class="side" class:open={steerOpen} aria-label="Steer">
+      <button class="steertoggle" onclick={() => (steerOpen = !steerOpen)} aria-expanded={steerOpen} title="Show or hide the steering controls">
+        Steer {steerOpen ? '▴' : '▾'}
+        <span class="muted">{[...kept.map((k) => '🔒' + k), ...work.map((k) => '✎' + k)].join(' ')}</span>
       </button>
-    {/each}
-    <span class="step future" title="Coming later">8 Wet mixing</span>
-  </nav>
-  {/if}
-
-  <main class="breed">
-    <div class="toolbar">
-      <div class="info">
+      <div class="sidebody">
         {#if mode === 'explore'}
-          <strong>{fine ? 'Fine-tune' : 'Explore'}</strong> <span class="muted">· {fine ? 'small changes to your brush' : 'click the brush you like best'} · round {rounds + 1}</span>
+          <section>
+            <h4 title="Steer what the next nine cards change. Click a part to cycle it">Steer · click to cycle</h4>
+            <div class="chips">
+              {#each WORK_ASPECTS as a (a.id)}
+                {@const st = steerState(a.id)}
+                <button class="chip aspect" class:kept={st === 'keep'} class:working={st === 'work'} data-aspect={a.id} onclick={() => cycleSteer(a.id)} title={steerHint(a.id)}>
+                  {st === 'keep' ? '🔒 ' : st === 'work' ? '✎ ' : ''}{a.label}
+                </button>
+              {/each}
+            </div>
+            <p class="legend muted">free → 🔒 keep → ✎ work on</p>
+          </section>
+          {#if hearted}
+            <section class="heartline" aria-label="Special">
+              <h4><span class="heart">♥</span> {heart.length ? 'Seems special' : 'Nothing stood out: tap what you love'}</h4>
+              <div class="chips">
+                {#each ASPECTS as a (a.id)}
+                  {#if !kept.includes(a.id)}
+                    <button class="chip" class:kept={heart.includes(a.id)} onclick={() => toggleHeart(a.id)} title={`${ASPECT_HINTS[a.id]}. ${heart.includes(a.id) ? 'Seems special, so it stays. Click if it is not what you love' : 'Click if this is part of what you love'}`}>{heart.includes(a.id) ? '♥' : '+'} {a.label}</button>
+                  {/if}
+                {/each}
+                <button class="chip ghost" onclick={clearHeart} aria-label="Remove heart" title="Remove the heart: explore freely again">✕</button>
+              </div>
+            </section>
+          {/if}
         {:else}
-          <strong>{step.name}</strong> <span class="muted">· {step.blurb} · round {rounds + 1}{lap > 1 ? ` · lap ${lap}` : ''}</span>
-        {/if}
-      </div>
-      <div class="actions">
-        <button onclick={back} disabled={current?.parent == null} title="Back to the round before (Backspace)">↶ Back</button>
-        <button class:on={showTree} onclick={() => (showTree = !showTree)} title="Every brush you chose; click one to go back to it">History ({nodes.length})</button>
-        <button onclick={explore} title="Nine wild new brushes (E)">✦ Surprise me</button>
-        {#if mode === 'explore'}<button class:on={fine} onclick={() => (fine = !fine)} title="Only small changes from now on">{fine ? '✓ Fine-tune' : 'Fine-tune'}</button>{/if}
-        {#if mode === 'explore'}<button class:on={lively} onclick={() => (lively = !lively)} title="Prefer brushes with layering and colour life, not just different ones">{lively ? '✓ Lively' : 'Lively'}</button>{/if}
-        {#if selected.length >= 2}<button class="primary" onclick={cross} title="Mix the selected brushes into nine new ones">Cross {selected.length}</button>{/if}
-        <button onclick={playAll} title="Play the drawing demo on all nine cards">▶ Play all</button>
-        {#if scribble.length}<button class="scribbling" onclick={() => (scribble = [])} title="The cards are showing your own drawing. Click to go back to the standard test stroke">✎ Your scribble · ✕ Default stroke</button>{/if}
-        {#if naming === null}
-          <button onclick={() => (naming = `Brush ${saved.length + 1}`)} title="Save your brush to My brushes">Save</button>
-        {:else}
-          <form class="save" onsubmit={(e) => { e.preventDefault(); saveCurrent() }}>
-            <input id="save-name" bind:value={naming} aria-label="Brush name" title="Name for the saved brush" />
-            <button class="primary" type="submit" title="Save with this name">Save</button>
-            <button type="button" onclick={() => (naming = null)} aria-label="Cancel" title="Don't save">✕</button>
-          </form>
-        {/if}
-        {#if mode === 'steps'}<button onclick={() => gotoStep(stepIdx + 1)} title="Go on to the next group of settings, keeping your brush">{stepIdx < STEPS.length - 1 ? 'Next step →' : 'Back to Tip ↻'}</button>{/if}
-        <button class="primary" onclick={() => (exporting = candidates[0])} title="Download your brush for Photoshop (.abr)">Done · Export</button>
-      </div>
-    </div>
-
-    {#if showTree}
-      <HistoryTree {nodes} {currentId} {fg} {bg} paper={hexToRgb(paperHex)} onselect={gotoSnap} />
-    {/if}
-    {#if mode === 'explore'}
-      <div class="keeps" aria-label="Keep">
-        <span class="muted" title="Keep: parts that stay exactly as they are on every card">Keep:</span>
-        {#each ASPECTS as a (a.id)}
-          <button class="chip keep" class:kept={kept.includes(a.id)} onclick={() => toggleKeep(a.id)} title={`${ASPECT_HINTS[a.id]}. ${kept.includes(a.id) ? 'Kept: stays exactly as it is on every card. Click to let it change' : 'Click to keep it exactly as it is on every card'}`}>
-            {kept.includes(a.id) ? '✓' : ''} {a.label}
-          </button>
-        {/each}
-      </div>
-      <div class="keeps" aria-label="Work on">
-        <span class="muted" title="Work on: parts every card must change, while the rest stays">Work on:</span>
-        {#each WORK_ASPECTS as a (a.id)}
-          <button class="chip work" class:working={work.includes(a.id)} onclick={() => toggleWork(a.id)} title={`${ASPECT_HINTS[a.id]}. ${work.includes(a.id) ? 'Working on it: every card changes it, the rest stays. Click to stop' : 'Click to make every card change it and keep the rest'}`}>
-            {work.includes(a.id) ? '✎' : ''} {a.label}
-          </button>
-        {/each}
-      </div>
-      {#if hearted}
-        <div class="heartline" aria-label="Special">
-          <span class="heart">♥</span>
-          <span>{heart.length ? 'Seems special:' : 'Nothing stood out. Tap what you love:'}</span>
-          {#each ASPECTS as a (a.id)}
-            {#if !kept.includes(a.id)}
-              <button class="chip" class:kept={heart.includes(a.id)} onclick={() => toggleHeart(a.id)} title={`${ASPECT_HINTS[a.id]}. ${heart.includes(a.id) ? 'Seems special, so it stays. Click if it is not what you love' : 'Click if this is part of what you love'}`}>{heart.includes(a.id) ? '♥' : '+'} {a.label}</button>
+          <section>
+            <h4 title="Advanced: vary one group of Photoshop settings at a time">Step</h4>
+            <div class="chips">
+              {#each STEPS as st, k (st.id)}
+                <button class="chip step" class:kept={k === stepIdx} class:seen={visited.includes(k)} onclick={() => gotoStep(k)} title={`${st.name}: ${st.blurb}`}>{k + 1} {st.name}</button>
+              {/each}
+            </div>
+            <p class="legend muted">{step.blurb}</p>
+            <button onclick={() => gotoStep(stepIdx + 1)} title="Go on to the next group of settings, keeping your brush">{stepIdx < STEPS.length - 1 ? 'Next step →' : 'Back to Tip ↻'}</button>
+          </section>
+          <section>
+            <button class="chip ghost" onclick={() => (showLocks = !showLocks)} title="Show settings you can lock so they never change in this step">🔒 Lock settings {locks.filter((l) => stepGenes.some((g) => g.id === l)).length || ''}</button>
+            {#if showLocks}
+              <div class="chips locks">
+                {#each stepGenes as g (g.id)}
+                  <button class="chip" class:locked={locks.includes(g.id)} onclick={() => toggleLock(g.id)} title={locks.includes(g.id) ? `${g.label} is locked: it stays the same. Click to unlock` : `${g.label} can change. Click to lock it`}>{locks.includes(g.id) ? '🔒' : '🔓'} {g.label}</button>
+                {/each}
+              </div>
             {/if}
-          {/each}
-          <button class="chip ghost" onclick={clearHeart} aria-label="Remove heart" title="Remove the heart: explore freely again">✕</button>
-        </div>
-      {/if}
-    {/if}
-    <div class="nudges">
-      {#each nudges as nd (nd.id)}<button class="chip" onclick={() => nudge(nd.id)} title={`${NUDGE_HINTS[nd.id] ?? nd.label}. ${NUDGE_FOOT}`}>{nd.label}</button>{/each}
-      {#if mode === 'steps'}<button class="chip ghost" onclick={() => (showLocks = !showLocks)} title="Show settings you can lock so they never change in this step">🔒 Lock settings {locks.filter((l) => stepGenes.some((g) => g.id === l)).length || ''}</button>{/if}
-    </div>
-    {#if mode === 'steps' && showLocks}
-      <div class="locks">
-        {#each stepGenes as g (g.id)}
-          <button class="chip" class:locked={locks.includes(g.id)} onclick={() => toggleLock(g.id)} title={locks.includes(g.id) ? `${g.label} is locked: it stays the same. Click to unlock` : `${g.label} can change. Click to lock it`}>{locks.includes(g.id) ? '🔒' : '🔓'} {g.label}</button>
-        {/each}
-      </div>
-    {/if}
+          </section>
+        {/if}
 
-    {#if mode === 'explore'}
-      <div class="moods" aria-hidden="true"><span title={COLUMN_HINTS[0]}>Realistic</span><span title={COLUMN_HINTS[1]}>In between</span><span title={COLUMN_HINTS[2]}>Fantasy ✦</span></div>
-    {/if}
-    <div class="grid">
-      {#each candidates as b, i (gen + ':' + i)}
-        <Card
-          brush={b}
-          seed={seedOf(i)}
-          {scene}
-          index={i}
-          tag={tags[i] ?? undefined}
-          current={i === 0}
-          selected={selected.includes(i)}
-          {simulate}
-          playToken={playTokens[i]}
-          onpick={() => pick(i)}
-          ontoggle={() => toggle(i)}
-          onscribble={addScribble}
-          onexpand={() => { bigIndex = i; bigBrush = b }}
-          onheart={mode === 'explore' ? () => heartCard(i) : undefined}
-          onrendered={(ms) => (renderMs = [...renderMs, ms].slice(-9))}
-        />
-      {/each}
-    </div>
-    <p class="foot muted">
-      Click a stroke to breed from it · drag on any card to draw, and your scribble repeats on all nine · ＋ to pick 2-3 and
-      cross them · keys 1-9, E, Backspace{#if lastRender !== null} · last nine drawn in {lastRender} ms{/if}
-    </p>
-  </main>
+        <section>
+          <h4 title="Push your brush one way: nine new versions of it">Push</h4>
+          <div class="menuwrap">
+            <button class="trigger wide" class:on={menu === 'push'} onclick={() => (menu = menu === 'push' ? null : 'push')} aria-expanded={menu === 'push'} title={NUDGE_FOOT}>Push this brush ▾</button>
+            {#if menu === 'push'}
+              <div class="pop pushpop" role="menu" aria-label="Push">
+                {#each nudges as nd (nd.id)}
+                  <button class="pushitem" role="menuitem" onclick={() => { menu = null; nudge(nd.id) }} title={`${NUDGE_HINTS[nd.id] ?? nd.label}. ${NUDGE_FOOT}`}>
+                    <strong>{nd.label}</strong><span class="muted">{(NUDGE_HINTS[nd.id] ?? '').replace(/^[^:]*:\s*/, '')}</span>
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        </section>
+
+        <section>
+          <h4>Options</h4>
+          <div class="chips">
+            {#if mode === 'explore'}
+              <button class="chip" class:kept={fine} onclick={() => (fine = !fine)} title="Only small changes from now on">{fine ? '✓ ' : ''}Fine-tune</button>
+              <button class="chip" class:kept={lively} onclick={() => (lively = !lively)} title="Prefer brushes with layering and colour life, not just different ones">{lively ? '✓ ' : ''}Lively</button>
+            {/if}
+            <button class="chip" onclick={playAll} title="Play the drawing demo on all nine cards">▶ Play all</button>
+            <button class="chip" class:kept={simulate} onclick={() => (simulate = !simulate)} title="With a mouse, slow strokes press harder">{simulate ? '✓ ' : ''}Mouse pressure</button>
+          </div>
+          <div class="modes">
+            <button class="mode" class:active={mode === 'explore'} onclick={() => setMode('explore')} title="Explore: nine whole brushes every round; click the one you like">Explore</button>
+            <button class="mode" class:active={mode === 'steps'} onclick={() => setMode('steps')} title="Advanced: vary one group of Photoshop settings at a time">Step by step</button>
+          </div>
+        </section>
+
+        <p class="foot muted">
+          Click a card to breed from it · drag on a card to scribble, it repeats on all nine · ＋ picks 2-3 to cross ·
+          keys 1-9, E, Backspace{#if lastRender !== null} · drawn in {lastRender} ms{/if}
+        </p>
+      </div>
+    </aside>
+
+    <main class="breed">
+      {#if showTree}
+        <HistoryTree {nodes} {currentId} {fg} {bg} paper={hexToRgb(paperHex)} onselect={gotoSnap} />
+      {/if}
+      <div class="board">
+        {#if mode === 'explore'}
+          <div class="moods" aria-hidden="true"><span title={COLUMN_HINTS[0]}>Realistic</span><span title={COLUMN_HINTS[1]}>In between</span><span title={COLUMN_HINTS[2]}>Fantasy ✦</span></div>
+        {/if}
+        <div class="grid">
+          {#each candidates as b, i (gen + ':' + i)}
+            <Card
+              brush={b}
+              seed={seedOf(i)}
+              {scene}
+              index={i}
+              tag={tags[i] ?? undefined}
+              current={i === 0}
+              selected={selected.includes(i)}
+              {simulate}
+              playToken={playTokens[i]}
+              onpick={() => pick(i)}
+              ontoggle={() => toggle(i)}
+              onscribble={addScribble}
+              onexpand={() => { bigIndex = i; bigBrush = b }}
+              onheart={mode === 'explore' ? () => heartCard(i) : undefined}
+              onrendered={(ms) => (renderMs = [...renderMs, ms].slice(-9))}
+            />
+          {/each}
+        </div>
+      </div>
+    </main>
+  </div>
 {/if}
 
 {#if bigBrush}
@@ -542,19 +613,30 @@
 {/if}
 
 <style>
-  header { display: flex; align-items: center; gap: 16px; padding: 10px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-  .brand { font-weight: 700; font-size: 16px; letter-spacing: 0.01em; display: flex; gap: 8px; align-items: center; }
+  header { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; min-height: 52px; }
+  .brand { font-weight: 700; font-size: 16px; letter-spacing: 0.01em; display: flex; gap: 8px; align-items: center; margin-right: 6px; }
   .logo { color: var(--accent); font-size: 20px; }
-  .colourbar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 8px 18px; border-bottom: 1px solid var(--line); font-size: 13px; }
-  .colourbar label { display: flex; gap: 6px; align-items: center; color: var(--muted); }
-  .colourbar .sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
+  .info { font-size: 13px; margin-right: 4px; }
+  .grow { flex: 1; }
+  .menuwrap { position: relative; }
+  .trigger { display: inline-flex; align-items: center; gap: 6px; }
+  .trigger.wide { width: 100%; justify-content: space-between; }
+  .pop { position: absolute; z-index: 20; top: calc(100% + 6px); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); padding: 12px; }
+  .colourpop { right: 0; width: min(440px, calc(100vw - 24px)); }
+  .pushpop { position: static; margin-top: 6px; max-height: 55vh; overflow: auto; padding: 4px; display: grid; gap: 2px; box-shadow: none; }
+  .pushitem { display: grid; gap: 1px; text-align: left; border: 0; background: transparent; padding: 6px 8px; border-radius: 8px; }
+  .pushitem:hover { background: var(--bg); }
+  .pushitem strong { font-size: 13px; font-weight: 600; }
+  .pushitem span { font-size: 12px; }
+  .pickers { display: grid; gap: 6px; font-size: 13px; }
+  .pickers label, .check { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+  .themes { display: flex; flex-wrap: wrap; gap: 6px; }
   .theme { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border-radius: 99px; font-size: 12px; }
   .theme.on { border-color: var(--accent); color: var(--accent); }
   .sw { display: inline-flex; gap: 2px; padding: 3px; border-radius: 99px; border: 1px solid var(--line); }
   .sw i { width: 10px; height: 10px; border-radius: 50%; display: block; }
-  .colours { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
-  .colours label { display: flex; gap: 6px; align-items: center; }
-  .right { margin-left: auto; display: flex; gap: 8px; }
+  h4 { margin: 0 0 6px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .pop h4 { margin-top: 12px; }
   .library { padding: 10px 18px; border-bottom: 1px solid var(--line); display: grid; gap: 6px; }
   .saved { display: flex; gap: 10px; align-items: center; font-size: 14px; }
   .start { max-width: 1100px; margin: 8vh auto; padding: 0 18px; text-align: center; }
@@ -565,38 +647,57 @@
   .material canvas { width: 100%; aspect-ratio: 1 / 0.5; display: block; margin-bottom: 4px; }
   .material strong, .material span { padding: 0 12px; }
   .material span { font-size: 12px; }
-  .modes { display: flex; gap: 4px; padding: 10px 18px 0; }
-  .mode { border-radius: 99px; padding: 6px 14px; background: transparent; border: 1px solid var(--line); color: var(--muted); }
-  .mode.active { background: var(--panel-2, #2a2833); color: var(--text); border-color: var(--accent); }
-  .keeps { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 6px; font-size: 13px; }
-  .heartline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 6px; font-size: 13px; }
-  .heartline .heart { color: #ff6b81; font-size: 16px; }
-  .chip.working { background: transparent; color: var(--accent); border-color: var(--accent); border-style: dashed; }
-  .chip.kept { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+
+  .layout { display: flex; align-items: flex-start; }
+  .side { width: 240px; flex: none; position: sticky; top: 0; max-height: calc(100dvh - 52px); overflow-y: auto; border-right: 1px solid var(--line); padding: 14px; align-self: stretch; }
+  .sidebody { display: flex; flex-direction: column; gap: 16px; min-height: calc(100dvh - 82px); }
+  .steertoggle { display: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip { border-radius: 99px; padding: 4px 11px; font-size: 13px; }
+  .chip.ghost { background: transparent; }
+  .chip.kept { background: #1c2738; color: #a9ccff; border-color: #6f9fe0; }
+  .chip.working { background: #2e2318; color: var(--accent); border-color: var(--accent); }
+  .chip.locked { background: var(--select); color: #111; }
+  .chip.step:not(.seen) { color: var(--muted); }
+  .legend { font-size: 11px; margin: 6px 0 0; }
+  .heartline .heart { color: #ff6b81; font-size: 14px; }
+  .modes { display: flex; gap: 4px; margin-top: 10px; }
+  .mode { border-radius: 99px; padding: 4px 11px; font-size: 12px; background: transparent; color: var(--muted); }
+  .mode.active { color: var(--text); border-color: var(--accent); }
+  .foot { font-size: 11px; margin: auto 0 0; line-height: 1.5; }
   button.scribbling { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   button.on { border-color: var(--accent); color: var(--accent); }
-  .steps { display: flex; gap: 4px; padding: 10px 18px 0; overflow-x: auto; }
-  .step { display: flex; align-items: center; gap: 6px; border-radius: 99px; padding: 6px 12px; background: transparent; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
-  .step.seen { color: var(--text); }
-  .step.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-  .step.future { opacity: 0.45; cursor: default; font-size: 13px; }
-  .n { font-size: 11px; opacity: 0.7; }
-  .breed { padding: 10px 18px 24px; max-width: 1400px; margin: 0 auto; }
-  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin: 6px 0 8px; }
-  .actions { display: flex; flex-wrap: wrap; gap: 6px; }
   .save { display: flex; gap: 4px; }
   .save input { width: 130px; }
-  .nudges, .locks { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-  .chip { border-radius: 99px; padding: 4px 12px; font-size: 13px; }
-  .chip.ghost { background: transparent; }
-  .chip.locked { background: var(--select); color: #111; }
+
+  .breed { flex: 1; min-width: 0; padding: 10px 16px 16px; }
+  /* the board shrinks with the window height so all nine cards fit without scrolling (cards are 1 : 0.62) */
+  .board { max-width: max(560px, calc((100dvh - 52px - 26px - 26px - 24px) / 0.62 + 24px)); margin: 0 auto; }
   .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  @media (max-width: 720px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .moods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 6px 0 6px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-  .moods span { padding-top: 6px; border-top: 2px solid; border-image: linear-gradient(90deg, var(--line), var(--accent)) 1; }
+  .moods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 8px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .moods span { padding-top: 5px; border-top: 2px solid; border-image: linear-gradient(90deg, var(--line), var(--accent)) 1; }
   .moods span:nth-child(2) { text-align: center; }
   .moods span:nth-child(3) { text-align: right; color: var(--accent); }
-  @media (max-width: 720px) { .moods { display: none; } }
-  .foot { font-size: 12px; margin-top: 12px; }
   .muted { color: var(--muted); }
+
+  @media (max-width: 860px) {
+    header { gap: 6px; padding: 8px 12px; }
+    header button, header .trigger { padding: 5px 9px; font-size: 13px; }
+    .brand { font-size: 15px; width: 100%; }
+    .info { display: none; }
+    .layout { display: block; }
+    .side { position: static; width: auto; max-height: none; border-right: 0; border-bottom: 1px solid var(--line); padding: 8px 12px; }
+    .steertoggle { display: flex; gap: 8px; width: 100%; align-items: center; text-align: left; overflow: hidden; white-space: nowrap; }
+    .sidebody { display: none; min-height: 0; padding-top: 12px; }
+    .side.open .sidebody { display: flex; }
+    .breed { padding: 10px 12px 16px; }
+    .board { max-width: none; }
+    .grid { gap: 8px; }
+    .moods { gap: 8px; }
+  }
+  /* phones: three columns would make cards too small to see and tap; two columns, no column labels */
+  @media (max-width: 560px) {
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .moods { display: none; }
+  }
 </style>

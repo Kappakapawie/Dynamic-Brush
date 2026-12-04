@@ -50,11 +50,26 @@ try {
   for (const t of await untitled()) fail(`no mouse-over explanation on "${t}"`)
   // colour themes: one click recolours every card
   const plainBefore = await pixels(1)
+  await page.getByRole('button', { name: /Colours/ }).click()
+  for (const t of await untitled()) fail(`no mouse-over explanation on "${t}" (colours menu)`)
   await page.locator('.theme', { hasText: 'Space' }).click()
   await page.waitForTimeout(400)
   if ((await pixels(1)) === plainBefore) fail('theme: cards did not change colour')
   if (shots) await page.screenshot({ path: `${shots}/1b-theme.png` })
   await page.locator('.theme', { hasText: 'Ink & paper' }).click()
+  await page.mouse.click(5, 300) // a click outside closes the menu
+  if (await page.locator('.colourpop').isVisible()) fail('colours menu did not close on an outside click')
+  // the push menu lists every push with what it does
+  await page.getByRole('button', { name: /Push this brush/ }).click()
+  if ((await page.locator('.pushitem').count()) < 4) fail('push menu: too few pushes')
+  for (const t of await untitled()) fail(`no mouse-over explanation on "${t}" (push menu)`)
+  if (shots) await page.screenshot({ path: `${shots}/1c-push.png` })
+  await page.locator('.pushitem').first().click()
+  await page.waitForTimeout(300)
+  if (await page.locator('.pushpop').isVisible()) fail('push menu stayed open after a push')
+  // all nine cards fit on a laptop screen
+  const lastCard = await cards.nth(8).boundingBox()
+  if (lastCard.y + lastCard.height > 900 + 1) fail(`card 9 ends at ${Math.round(lastCard.y + lastCard.height)} px, below the 900 px window`)
   await page.waitForTimeout(300)
   const foot = await page.locator('.foot').innerText()
   console.log('footer:', foot.split('·').pop().trim())
@@ -83,7 +98,9 @@ try {
 
   // keep a part, fine-tune, then the advanced step-by-step mode, demo, big canvas, export panel
   await page.getByText('Default stroke').click()
-  await page.locator('.keep').filter({ hasText: 'Shape' }).click()
+  const steer = (id) => page.locator(`.aspect[data-aspect="${id}"]`)
+  await steer('shape').click()
+  if (!(await steer('shape').innerText()).includes('🔒')) fail('Steer: one click should keep Shape')
   await cards.nth(3).locator('canvas').click({ position: { x: 40, y: 40 } })
   await page.getByRole('button', { name: 'Fine-tune' }).click()
   await cards.nth(2).locator('canvas').click({ position: { x: 40, y: 40 } })
@@ -115,20 +132,23 @@ try {
   await page.waitForTimeout(300)
   if (await page.locator('.heartline').isVisible()) fail('♥: could not remove the heart')
   // Work on: every card changes that part
-  await page.locator('.work').filter({ hasText: 'Texture' }).click()
+  await steer('texture').click() // free → keep
+  await steer('texture').click() // keep → work on
+  if (!(await steer('texture').innerText()).includes('✎')) fail('Steer: two clicks should work on Texture')
   await cards.nth(1).locator('canvas').click({ position: { x: 40, y: 40 } })
   await page.waitForTimeout(400)
   const worked = await page.locator('.badge.tag', { hasText: 'New texture' }).count()
   if (worked < 7) fail(`Work on: expected 7 "New texture" cards, got ${worked}`)
   if (shots) await page.screenshot({ path: `${shots}/2e-work.png` })
-  await page.locator('.work').filter({ hasText: 'Texture' }).click()
-  await page.locator('.work').filter({ hasText: 'Spread' }).click()
+  await steer('texture').click() // work on → free
+  if ((await steer('texture').innerText()).match(/🔒|✎/)) fail('Steer: a third click should set Texture free')
+  await steer('spread').click() // details go straight to work on
   await cards.nth(0).locator('canvas').click({ position: { x: 40, y: 40 } })
   await page.waitForTimeout(400)
   if ((await page.locator('.badge.tag', { hasText: 'New spread' }).count()) < 7) fail('Work on Spread: expected 7 "New spread" cards')
   if (shots) await page.screenshot({ path: `${shots}/2f-spread.png` })
-  await page.locator('.work').filter({ hasText: 'Spread' }).click()
-  await page.getByText('Step by step (advanced)').click()
+  await steer('spread').click()
+  await page.getByRole('button', { name: 'Step by step', exact: true }).click()
   await page.getByText('Next step →').click()
   await page.waitForTimeout(300)
   await page.getByText('▶ Play all').click()

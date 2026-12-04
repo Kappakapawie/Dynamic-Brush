@@ -43,3 +43,9 @@ The user found round 2 already too extreme. The fantasy and middle columns now r
 
 ## 0014: Colour themes; colour is set in Photoshop, not stored in the brush
 The user wanted an easy way to change the brush colour and to try colour themes. Photoshop brushes paint with the foreground colour and an .abr preset doesn't carry one, so themes set the preview's brush, second and paper colours, and the export panel tells the user which foreground/background to set in Photoshop.
+
+## 0015: Cards first; Keep and Work on become one Steer control
+The user asked for better interface and UX. On a laptop only three of nine cards were visible under three rows of chips. The controls moved to a side panel, Keep and Work on merged into one chip per part that cycles free → keep → work on (a part can't be both), the nudges and themes folded into menus, and the card board is sized so all nine fit.
+
+## 0016: On claude.ai the .abr downloads inside a .zip
+The artifact viewer blocks a page's own downloads and only lets it offer common file types through its downloads capability; .abr is not one of them. The export wraps the .abr in a stored .zip there (a tiny writer, no dependency); the local app still downloads the .abr directly.
