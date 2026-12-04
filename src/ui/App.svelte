@@ -397,11 +397,11 @@
 
 {#snippet colourRow()}
   <section class="colourrow" aria-label="Colours" oninput={() => (shuffle = false)}>
-    <button class="shuffle" class:on={shuffle} aria-pressed={shuffle} onclick={() => { shuffle = !shuffle; if (shuffle) applyTheme(nextTheme(fgHex, bgHex, paperHex)) }} title={shuffle ? 'Shuffling through the colour palettes. Click to stop on this one' : `Shuffle: loop through the colour palettes, a new one every ${SHUFFLE_MS / 1000} s`}>🔀 Shuffle</button>
     <label title="Brush colour: what the brush paints with (Photoshop's foreground colour)"><input type="color" bind:value={fgHex} /> Brush</label>
     <label title="Second colour: used when the colour mixes along the stroke, for the test strip and the second stroke (Photoshop's background colour)"><input type="color" bind:value={bgHex} /> Second</label>
     <label title="Paper: the colour you paint on"><input type="color" bind:value={paperHex} /> Paper</label>
     <span class="sep" aria-hidden="true"></span>
+    <button class="shuffle" class:on={shuffle} aria-pressed={shuffle} onclick={() => { shuffle = !shuffle; if (shuffle) applyTheme(nextTheme(fgHex, bgHex, paperHex)) }} title={shuffle ? 'Shuffling through the colour palettes. Click to stop on this one' : `Shuffle: loop through the colour palettes, a new one every ${SHUFFLE_MS / 1000} s`}>🔀 Shuffle</button>
     <span class="themes" title="Colour themes: one click sets the brush colour, second colour and paper">
       {#each THEMES as t (t.id)}
         <button class="theme" class:on={isTheme(t)} data-theme={t.id} aria-label={t.name} onclick={() => pickTheme(t)} title={`${t.name}: ${t.hint}`}>
