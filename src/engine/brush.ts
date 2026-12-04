@@ -24,11 +24,15 @@ export const GRAIN_GROUPS = {
   natural: ['bark', 'wood', 'sand', 'cracked', 'sponge', 'leaf', 'grass', 'fur', 'cork', 'coral'],
   mineral: ['stone', 'concrete', 'marble', 'granite', 'rust', 'terrazzo', 'plaster'],
   pattern: ['crosshatch', 'hatching', 'stipple', 'halftone', 'woodcut', 'ripples', 'scales', 'honeycomb'],
+  built: ['brick', 'tiles', 'planks', 'diamondplate', 'chainlink', 'asphalt'],
+  liquid: ['drips', 'bubbles', 'splatter', 'oilslick', 'raindrops', 'caustics'],
+  organic: ['skin', 'feathers', 'snakeskin', 'cells', 'lichen', 'fingerprint'],
+  cosmic: ['stars', 'nebula', 'crystals', 'glitch', 'circuit', 'runes'],
 } as const
 export const GRAIN_TYPES = Object.values(GRAIN_GROUPS).flat() as readonly string[]
-/** Textures real tools meet (paper, fabric, mineral) and the rest (pattern, natural). */
-export const REAL_GRAINS: readonly string[] = [...GRAIN_GROUPS.paper, ...GRAIN_GROUPS.fabric, ...GRAIN_GROUPS.mineral]
-export const FANCY_GRAINS: readonly string[] = [...GRAIN_GROUPS.pattern, ...GRAIN_GROUPS.natural]
+/** Real surfaces (paper, fabric, mineral, built, liquid, organic) and the fancier rest (pattern, natural, cosmic). */
+export const REAL_GRAINS: readonly string[] = [...GRAIN_GROUPS.paper, ...GRAIN_GROUPS.fabric, ...GRAIN_GROUPS.mineral, ...GRAIN_GROUPS.built, ...GRAIN_GROUPS.liquid, ...GRAIN_GROUPS.organic]
+export const FANCY_GRAINS: readonly string[] = [...GRAIN_GROUPS.pattern, ...GRAIN_GROUPS.natural, ...GRAIN_GROUPS.cosmic]
 
 /** Plain names for the card labels. */
 export const GRAIN_NAMES: Record<string, string> = {
@@ -40,6 +44,10 @@ export const GRAIN_NAMES: Record<string, string> = {
   leaf: 'leaf veins', grass: 'grass', fur: 'fur', cork: 'cork', coral: 'coral',
   marble: 'marble', granite: 'granite', rust: 'rust', terrazzo: 'terrazzo', plaster: 'plaster',
   halftone: 'halftone', woodcut: 'woodcut', ripples: 'ripples', scales: 'scales', honeycomb: 'honeycomb',
+  brick: 'brick', tiles: 'tiles', planks: 'wood planks', diamondplate: 'tread plate', chainlink: 'chain-link', asphalt: 'asphalt',
+  drips: 'drips', bubbles: 'bubbles', splatter: 'splatter', oilslick: 'oil slick', raindrops: 'raindrops', caustics: 'caustics',
+  skin: 'skin', feathers: 'feathers', snakeskin: 'snakeskin', cells: 'cells', lichen: 'lichen', fingerprint: 'fingerprint',
+  stars: 'stars', nebula: 'nebula', crystals: 'crystals', glitch: 'glitch', circuit: 'circuit board', runes: 'runes',
 }
 const TIP_NAMES: Record<string, string> = { round: 'Round', ellipse: 'Oval', torn: 'Torn', bristly: 'Bristle', grainy: 'Grainy', splotch: 'Blotchy' }
 

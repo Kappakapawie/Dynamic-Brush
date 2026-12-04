@@ -23,9 +23,58 @@ export function makeGrain(r: GrainRecipe, res = GRAIN_RES): Mask {
   return m
 }
 
+/** Repeatable 0..1 from integers (cell ids), so per-cell choices tile with the texture. */
+function hash(seed: number, i: number, j: number, k = 0): number {
+  const x = Math.sin(i * 127.1 + j * 311.7 + k * 74.7 + (seed % 9973) * 0.137) * 43758.5453
+  return x - Math.floor(x)
+}
+const wrap = (i: number, n: number) => ((i % n) + n) % n
+const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+
+/** Jittered-grid cells on a G x G tiling grid: nearest and second distance (in cells) and the nearest cell's id. */
+const cellPoints = new Map<string, Float64Array>() // per tile build: the G x G jittered points
+function points(seed: number, G: number, jitter: number): Float64Array {
+  const key = `${seed}:${G}:${jitter}`
+  let p = cellPoints.get(key)
+  if (!p) {
+    p = new Float64Array(G * G * 2)
+    for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
+      p[(j * G + i) * 2] = 0.5 + (hash(seed, i, j, 1) - 0.5) * jitter
+      p[(j * G + i) * 2 + 1] = 0.5 + (hash(seed, i, j, 2) - 0.5) * jitter
+    }
+    cellPoints.set(key, p)
+  }
+  return p
+}
+
+function cells(seed: number, u: number, v: number, G: number, jitter = 1) {
+  const pts = points(seed, G, jitter)
+  const x = u * G, y = v * G
+  const ci = Math.floor(x), cj = Math.floor(y)
+  let f1 = 9, f2 = 9, id = 0, dx = 0, dy = 0
+  for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+    const i = ci + di, j = cj + dj
+    const wi = wrap(i, G), wj = wrap(j, G)
+    const px = i + pts[(wj * G + wi) * 2], py = j + pts[(wj * G + wi) * 2 + 1]
+    const ex = x - px, ey = y - py
+    const d = Math.hypot(ex, ey)
+    if (d < f1) { f2 = f1; f1 = d; id = wj * G + wi; dx = ex; dy = ey } else if (d < f2) f2 = d
+  }
+  return { f1, f2, id, dx, dy }
+}
+
+/** Distance from a point to a segment. */
+function segDist(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const vx = bx - ax, vy = by - ay
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy || 1)))
+  return Math.hypot(px - ax - vx * t, py - ay - vy * t)
+}
+
 function buildGrain(r: GrainRecipe, N: number): Mask {
   const m = makeMask(N, N)
   const seed = r.seed * 104729 + 3
+  const memo = new Map<number, number[][]>() // per-cell shapes worked out once per tile
+  cellPoints.clear()
   for (let iy = 0; iy < N; iy++) {
     for (let ix = 0; ix < N; ix++) {
       const u = ix / N
@@ -316,6 +365,223 @@ function buildGrain(r: GrainRecipe, N: number): Mask {
             }
           }
           val = 1 - Math.min(1, (f2 - f1) * 6) * 0.8 + fbm(seed, u * 32, v * 32, 2, 32) * 0.1
+          break
+        }
+        // --- built / urban ---
+        case 'brick': {
+          // running-bond bricks with sunken mortar and worn faces
+          const R = 8, C = 4
+          const j = Math.floor(v * R), y = (v * R) % 1
+          const x = (u * C + (j % 2) * 0.5) % 1, i = wrap(Math.floor(u * C + (j % 2) * 0.5), C)
+          const edge = Math.min(Math.min(x, 1 - x) * C * 3.2, Math.min(y, 1 - y) * R * 1.6)
+          val = smooth(0.15, 0.6, edge) * (0.65 + 0.2 * hash(seed, i, j) + 0.15 * fbm(seed, u * 32, v * 32, 2, 32))
+          break
+        }
+        case 'tiles': {
+          // square tiles with grout lines and a bevel, each tile its own tone
+          const G = 6, x = (u * G) % 1, y = (v * G) % 1
+          const e = Math.min(x, 1 - x, y, 1 - y)
+          val = smooth(0.03, 0.12, e) * (0.6 + 0.3 * hash(seed, Math.floor(u * G), Math.floor(v * G)) + 0.1 * smooth(0.12, 0.3, e))
+          break
+        }
+        case 'planks': {
+          // floor boards: grain along each board, staggered end joints
+          const R = 6, j = Math.floor(v * R), y = (v * R) % 1
+          const x = (u + hash(seed, j, 0)) % 1
+          const joint = Math.min(x, 1 - x) * 40
+          const grain = 0.5 + 0.5 * Math.sin((y * 9 + fbm(seed + j, u * 4, y * 2, 3, 4) * 3) * Math.PI * 2)
+          val = smooth(0.04, 0.14, Math.min(y, 1 - y)) * smooth(0, 1, joint) * (0.55 + 0.25 * grain + 0.2 * hash(seed, j, 3))
+          break
+        }
+        case 'diamondplate': {
+          // steel tread plate: raised lozenges in alternating directions
+          const G = 8, i = Math.floor(u * G), j = Math.floor(v * G)
+          const x = (u * G) % 1 - 0.5, y = (v * G) % 1 - 0.5
+          const s1 = (i + j) % 2 === 0 ? 1 : -1
+          const a = (x + s1 * y) * 0.707, b = (x - s1 * y) * 0.707
+          const lozenge = 1 - Math.hypot(a / 0.42, b / 0.15)
+          val = 0.3 + smooth(0, 0.35, lozenge) * 0.6 + fbm(seed, u * 64, v * 64, 1, 64) * 0.1
+          break
+        }
+        case 'chainlink': {
+          // diamond wire fence with over-under crossings
+          const K = 7
+          const a = ((u + v) * K) % 1, b = (((u - v) * K) % 1 + 1) % 1
+          const wa = 1 - Math.min(1, Math.abs(a - 0.5) * 9), wb = 1 - Math.min(1, Math.abs(b - 0.5) * 9)
+          val = Math.max(wa, wb * 0.8)
+          break
+        }
+        case 'asphalt': {
+          // tar with packed gravel and pits
+          const c = cells(seed, u, v, 26)
+          const pebble = smooth(0.15, 0.45, 0.5 - c.f1) * (0.5 + 0.5 * hash(seed, c.id, 0))
+          const pit = fbm(seed + 2, u * 64, v * 64, 1, 64) < 0.25 ? -0.3 : 0
+          val = 0.25 + pebble * 0.6 + fbm(seed + 1, u * 16, v * 16, 2, 16) * 0.2 + pit
+          break
+        }
+        // --- liquid ---
+        case 'drips': {
+          // paint running down: columns of drips of different lengths with round heads
+          const C = 14, i = Math.floor(u * C), x = (u * C) % 1 - 0.5
+          const len = 0.25 + 0.6 * hash(seed, i, 1), w = 0.12 + 0.2 * hash(seed, i, 2)
+          const y = (v + hash(seed, i, 3)) % 1
+          const body = y < len ? smooth(0, 0.08, w * (1 - 0.4 * y / len) - Math.abs(x)) : 0
+          const head = smooth(0, 0.1, w * 1.5 - Math.hypot(x, (y - len) * C * 0.9))
+          val = Math.max(body, head) * 0.85 + fbm(seed, u * 32, v * 32, 2, 32) * 0.15
+          break
+        }
+        case 'bubbles': {
+          // soap bubbles: thin rings of many sizes with a highlight
+          const c = cells(seed, u, v, 7)
+          const r = 0.18 + 0.27 * hash(seed, c.id, 3)
+          const ring = 1 - Math.min(1, Math.abs(c.f1 - r) * 22)
+          const shine = smooth(0, 0.05, r * 0.25 - Math.hypot(c.dx + r * 0.4, c.dy + r * 0.4))
+          val = Math.max(ring, shine) * 0.9 + fbm(seed, u * 16, v * 16, 2, 16) * 0.1
+          break
+        }
+        case 'splatter': {
+          // flung paint: blobs with spatters around them
+          const blob = smooth(0.6, 0.64, fbm(seed, u * 5, v * 5, 4, 5))
+          const dots = smooth(0.72, 0.76, fbm(seed + 1, u * 24, v * 24, 2, 24))
+          val = Math.max(blob, dots)
+          break
+        }
+        case 'oilslick': {
+          // thin-film bands that swirl like oil on water
+          const f = fbm(seed, u * 3, v * 3, 4, 3) + fbm(seed + 1, u * 6, v * 6, 2, 6) * 0.4
+          val = 0.5 + 0.5 * Math.sin(f * Math.PI * 7)
+          break
+        }
+        case 'raindrops': {
+          // drops on glass: small domes with a bright rim, many sizes
+          const c = cells(seed, u, v, 12)
+          const r = 0.1 + 0.32 * hash(seed, c.id, 4) ** 2
+          const dome = c.f1 < r ? 0.4 + 0.6 * Math.sqrt(1 - (c.f1 / r) ** 2) : 0
+          val = dome + fbm(seed, u * 8, v * 8, 2, 8) * 0.15
+          break
+        }
+        case 'caustics': {
+          // light rippling on a pool floor: bright wavy net
+          const w1 = fbm(seed + 3, u * 3, v * 3, 2, 3) * 0.5
+          const c = worley(seed, u * 5 + w1, v * 5 + w1, 5)
+          val = (1 - Math.min(1, (c.f2 - c.f1) * 4)) ** 2
+          break
+        }
+        // --- organic / creature ---
+        case 'skin': {
+          // soft skin: pores and fine criss-cross creases
+          const pore = 1 - smooth(0.66, 0.74, valueNoise(seed, u * 44, v * 44, 44))
+          const crease = Math.min(Math.abs(Math.sin((u + v + fbm(seed + 1, u * 4, v * 4, 2, 4) * 0.1) * Math.PI * 12)), Math.abs(Math.sin((u - v) * Math.PI * 10)))
+          val = 0.35 + 0.3 * pore + 0.2 * smooth(0, 0.25, crease) + fbm(seed + 2, u * 16, v * 16, 2, 16) * 0.15
+          break
+        }
+        case 'feathers': {
+          // overlapping rows of feathers with a shaft and chevron barbs
+          const R = 5, C = 5
+          const j = Math.floor(v * R), y = (v * R) % 1
+          const x = (u * C + (j % 2) * 0.5) % 1 - 0.5
+          const shape = smooth(0, 0.05, 0.48 * Math.sin(Math.PI * y) ** 0.6 - Math.abs(x))
+          const barbs = 0.5 + 0.5 * Math.sin((y - Math.abs(x) * 1.6) * Math.PI * 22)
+          const shaft = Math.abs(x) < 0.025 ? 1 : 0
+          val = shape * (0.35 + 0.5 * Math.max(barbs, shaft) + 0.15 * (1 - y)) + (1 - shape) * 0.1
+          break
+        }
+        case 'snakeskin': {
+          // diamond scales with dark seams and a tone pattern
+          const K = 9
+          const a = (u + v) * K, b = (u - v) * K
+          const fa = ((a % 1) + 1) % 1, fb = ((b % 1) + 1) % 1
+          const seam = Math.min(fa, 1 - fa, fb, 1 - fb)
+          const id = hash(seed, wrap(Math.floor(a), K), wrap(Math.floor(b), K))
+          const band = fbm(seed + 1, u * 3, v * 3, 2, 3)
+          val = smooth(0.02, 0.15, seam) * (0.35 + 0.35 * (band > 0.55 ? 1 : 0) + 0.3 * id)
+          break
+        }
+        case 'cells': {
+          // living cells under a microscope: walls and dark nuclei
+          const c = cells(seed, u, v, 7, 0.8)
+          const wall = 1 - smooth(0.02, 0.12, c.f2 - c.f1)
+          const nucleus = smooth(0.12, 0.2, c.f1)
+          val = 0.45 + 0.45 * wall - 0.4 * (1 - nucleus) + fbm(seed, u * 16, v * 16, 2, 16) * 0.1
+          break
+        }
+        case 'lichen': {
+          // crusty rosettes of lichen growing over rock
+          const patch = smooth(0.5, 0.56, fbm(seed, u * 5, v * 5, 4, 5))
+          const c = worley(seed + 1, u * 30, v * 30, 30)
+          const crust = 1 - Math.min(1, c.f1 * 1.4)
+          val = patch * (0.5 + 0.5 * crust) + (1 - patch) * 0.2 * fbm(seed + 2, u * 32, v * 32, 2, 32)
+          break
+        }
+        case 'fingerprint': {
+          // ridge whorls like a fingerprint
+          const f = fbm(seed, u * 2, v * 2, 3, 2) * 1.2 + fbm(seed + 1, u * 4, v * 4, 2, 4) * 0.3
+          val = 0.5 + 0.5 * Math.sin(f * Math.PI * 26)
+          break
+        }
+        // --- fantasy / cosmic ---
+        case 'stars': {
+          // a star field: many faint points, a few bright ones with a cross flare
+          const c = cells(seed, u, v, 16)
+          const b = hash(seed, c.id, 5) ** 3
+          const core = Math.exp(-(c.f1 * c.f1) / (0.004 + 0.02 * b))
+          const flare = b > 0.4 ? Math.exp(-Math.abs(c.dx) * 40) * Math.exp(-Math.abs(c.dy) * 4) + Math.exp(-Math.abs(c.dy) * 40) * Math.exp(-Math.abs(c.dx) * 4) : 0
+          val = Math.min(1, core * (0.3 + 0.7 * b) + flare * 0.5)
+          break
+        }
+        case 'nebula': {
+          // gas clouds with bright filaments
+          const w1 = fbm(seed + 1, u * 3, v * 3, 3, 3)
+          const f = fbm(seed, u * 4 + w1 * 2, v * 4 + w1 * 2, 5, 4)
+          val = f ** 2 + (1 - Math.min(1, Math.abs(f - 0.5) * 12)) * 0.4
+          break
+        }
+        case 'crystals': {
+          // faceted crystal: flat-shaded facets with bright edges
+          const c = cells(seed, u, v, 6)
+          const facet = 0.3 + 0.5 * hash(seed, c.id, 6) + (c.dx * (hash(seed, c.id, 7) - 0.5) + c.dy * (hash(seed, c.id, 8) - 0.5)) * 0.6
+          val = Math.max(facet, 1 - smooth(0, 0.05, c.f2 - c.f1))
+          break
+        }
+        case 'glitch': {
+          // digital glitch: shifted blocks in horizontal bands and scanlines
+          const R = 24, j = Math.floor(v * R)
+          const C = 4 + Math.floor(hash(seed, j, 1) * 12)
+          const x = (u + hash(seed, j, 2)) % 1
+          const block = hash(seed, j, Math.floor(x * C) + 10)
+          const scan = (Math.floor(v * 128) % 2) * 0.15
+          val = (block > 0.5 ? 0.85 : 0.15 + block * 0.4) - scan
+          break
+        }
+        case 'circuit': {
+          // circuit board traces with solder pads
+          const G = 12, i = Math.floor(u * G), j = Math.floor(v * G)
+          const x = (u * G) % 1, y = (v * G) % 1
+          const wi = wrap(i, G), wj = wrap(j, G)
+          const h = hash(seed, wi, wj, 1) > 0.45 && Math.abs(y - 0.5) < 0.09
+          const vt = hash(seed, wi, wj, 2) > 0.55 && Math.abs(x - 0.5) < 0.09
+          const pad = hash(seed, wi, wj, 3) > 0.75 && Math.hypot(x - 0.5, y - 0.5) < 0.22
+          const hole = pad && Math.hypot(x - 0.5, y - 0.5) < 0.08
+          val = hole ? 0.2 : pad || h || vt ? 0.9 : 0.25 + fbm(seed, u * 32, v * 32, 1, 32) * 0.1
+          break
+        }
+        case 'runes': {
+          // rows of made-up glyphs scratched in
+          const G = 6, i = wrap(Math.floor(u * G), G), j = wrap(Math.floor(v * G), G)
+          const x = (u * G) % 1, y = (v * G) % 1
+          const P = [[0.25, 0.2], [0.75, 0.2], [0.5, 0.5], [0.25, 0.8], [0.75, 0.8], [0.5, 0.15], [0.5, 0.85]]
+          let segs = memo.get(j * G + i)
+          if (!segs) {
+            segs = []
+            for (let k = 0; k < 4; k++) {
+              const a = P[Math.floor(hash(seed, i, j, 20 + k) * P.length)], b = P[Math.floor(hash(seed, i, j, 30 + k) * P.length)]
+              if (a !== b) segs.push([a[0], a[1], b[0], b[1]])
+            }
+            memo.set(j * G + i, segs)
+          }
+          let d = 9
+          for (const g of segs) d = Math.min(d, segDist(x, y, g[0], g[1], g[2], g[3]))
+          val = 0.2 + 0.7 * (1 - smooth(0.03, 0.07, d)) + fbm(seed, u * 32, v * 32, 2, 32) * 0.1
           break
         }
         default: {

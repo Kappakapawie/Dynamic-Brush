@@ -146,3 +146,5 @@ cards to pattern and natural.
   Gouache scatter ≤ 0.15 and no second tip; Charcoal scatter ≤ 0.25, Chalk ≤ 0.4, Dry brush
   ≤ 0.3; Spray's scatter can't fade out and has no wet edges. The tile-build limit is 25 ms
   (fastest of 3; ~6-12 ms alone) so parallel tests don't flake. 83 unit tests, e2e passes.
+- 2026-12-04, user: "other categories as well for textures". Added built, liquid, organic and
+  cosmic, six each (64 textures, decision 0020).

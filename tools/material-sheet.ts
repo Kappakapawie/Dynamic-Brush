@@ -1,9 +1,9 @@
 // Test sheet for spec 004: per material, round 1 and a later round (is every card still the
-// tool?), Become… examples and all 40 textures, written as one HTML page for judging by eye.
+// tool?), Become… examples and all textures, written as one HTML page for judging by eye.
 // Run: npx tsx tools/material-sheet.ts out.html
 import { writeFileSync } from 'node:fs'
 import { deflateSync } from 'node:zlib'
-import { type Brush, describe, GRAIN_NAMES, GRAIN_TYPES } from '../src/engine/brush'
+import { type Brush, describe, GRAIN_GROUPS, GRAIN_NAMES, GRAIN_TYPES } from '../src/engine/brush'
 import { exploreRound } from '../src/engine/evolve'
 import { become, MATERIALS, materialBrush } from '../src/engine/material'
 import type { Canvas, RGB } from '../src/engine/raster'
@@ -48,9 +48,9 @@ head('Become…', 'One textured ink brush becomes each other tool: the texture a
 const tex = { ...materialBrush('ink'), grainOn: true, grainType: 'marble', grainDepth: 0.55, grainMode: 'multiply', colorOn: true, fgbgJitter: 0.35 }
 row('Ink with marble → every tool', [{ b: tex, tag: 'Ink (start)' }, ...MATERIALS.filter((m) => m.id !== 'ink').map((m) => ({ b: become(tex, m.id), tag: `Became ${m.name}` }))])
 
-head('All 40 textures', 'The Texture material with each texture.')
-for (let i = 0; i < GRAIN_TYPES.length; i += 10)
-  row(`Textures ${i + 1}-${Math.min(GRAIN_TYPES.length, i + 10)}`, GRAIN_TYPES.slice(i, i + 10).map((t) => ({ b: { ...materialBrush('texture'), grainType: t }, tag: GRAIN_NAMES[t] ?? t })))
+head(`All ${GRAIN_TYPES.length} textures`, 'The Texture material with each texture, by group.')
+for (const [group, types] of Object.entries(GRAIN_GROUPS))
+  row(group, types.map((t) => ({ b: { ...materialBrush('texture'), grainType: t }, tag: GRAIN_NAMES[t] ?? t })))
 
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Material Test Sheet</title>
 <style>

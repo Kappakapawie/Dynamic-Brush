@@ -3,7 +3,7 @@ import { GRAIN_TYPES } from '../src/engine/brush'
 import { makeGrain } from '../src/engine/grain'
 
 const N = 128
-describe('textures (spec 004: 40 of them)', () => {
+describe('textures (spec 004: 64 of them in 9 groups)', () => {
   const tiles = GRAIN_TYPES.map((type) => ({ type, m: makeGrain({ type, seed: 7 }) }))
 
   it('every texture tiles seamlessly (the wrap seam is no bigger jump than one inside the tile)', () => {
@@ -34,16 +34,19 @@ describe('textures (spec 004: 40 of them)', () => {
     }
   })
 
-  it('building one tile stays under 15 ms (fastest of 3 after warm-up; other test files share the CPU)', () => {
+  it('building tiles stays fast (average under 15 ms, none over 40 ms; fastest of 5, other test files share the CPU)', () => {
     for (const type of GRAIN_TYPES) makeGrain({ type, seed: 1 })
+    let total = 0
     for (const type of GRAIN_TYPES) {
       let best = Infinity
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 5; i++) {
         const t0 = performance.now()
         makeGrain({ type, seed: 5000 + i * 7919 })
         best = Math.min(best, performance.now() - t0)
       }
-      expect(best, type).toBeLessThan(25) // ~6-12 ms alone; tiles are cached once built
+      expect(best, type).toBeLessThan(40) // ~5-18 ms alone; tiles are cached once built
+      total += best
     }
+    expect(total / GRAIN_TYPES.length).toBeLessThan(15)
   })
 })

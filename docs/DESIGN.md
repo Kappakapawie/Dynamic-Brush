@@ -48,10 +48,14 @@ free parts.
 kept, then a normal round around it (Back undoes it). Old saved brushes get the closest
 material when loaded.
 
-**Textures.** Texture is one material (no separate Bark/Stone/Crosshatch). There are 40
-procedural seamless 128 px textures in five groups (paper, fabric, natural, mineral,
-pattern). Realistic cards lean to real surfaces, fantasy cards to patterns and natural
-forms. `tools/material-sheet.ts` writes a test sheet to judge every material by eye.
+**Textures.** Texture is one material (no separate Bark/Stone/Crosshatch). There are 64
+procedural seamless 128 px textures in nine groups (`GRAIN_GROUPS`): paper, fabric,
+natural, mineral, pattern, built (brick, tiles, planks, tread plate, chain-link, asphalt),
+liquid (drips, bubbles, splatter, oil slick, raindrops, caustics), organic (skin, feathers,
+snakeskin, cells, lichen, fingerprint) and cosmic (stars, nebula, crystals, glitch, circuit
+board, runes). Realistic cards lean to real surfaces (paper, fabric, mineral, built, liquid,
+organic: `REAL_GRAINS`), fantasy cards to patterns, natural forms and cosmic
+(`FANCY_GRAINS`); the Texture material and wild rounds pick from all. `tools/material-sheet.ts` writes a test sheet to judge every material by eye.
 
 ## Evolution model
 

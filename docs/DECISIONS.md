@@ -58,3 +58,6 @@ The user wanted palettes to offer new brush colours. Each palette keeps one seco
 
 ## 0019: Materials keep their identity; Texture is one material; 40 textures
 The user wants an ink brush to stay an ink brush. Each material gets a signature of narrow bands from how the real tool behaves, and every card is anchored to it, so rounds explore texture, colour and spread around the tool; Become… swaps the material and keeps what was bred. Single textures (bark, stone, crosshatch) folded into one Texture material with 40 textures.
+
+## 0020: Four more texture groups (64 textures)
+The user asked for other texture categories. Added built, liquid, organic and cosmic, six textures each (64 in total). Built, liquid and organic count as real surfaces for realistic cards; cosmic joins pattern and natural on the fantasy side. The tile-speed test checks the average (under 15 ms) with a 40 ms cap per texture, because single timings were noisy while other tests ran.
