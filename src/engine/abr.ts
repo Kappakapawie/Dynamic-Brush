@@ -184,6 +184,7 @@ export const BLEND_ENUM: Record<string, string> = {
   normal: 'Nrml', multiply: 'Mltp', subtract: 'Sbtr', darken: 'Drkn', overlay: 'Ovrl',
   colorDodge: 'CDdg', colorBurn: 'CBrn', linearBurn: 'linearBurn', hardMix: 'hardMix',
   height: 'Hght', linearHeight: 'linearHeight',
+  screen: 'Scrn', lighten: 'Lghn', linearDodge: 'linearDodge',
 }
 const blend = (mode: string) => enm('BlnM', BLEND_ENUM[mode] ?? 'Nrml')
 

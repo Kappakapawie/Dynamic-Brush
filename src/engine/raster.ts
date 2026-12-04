@@ -136,6 +136,14 @@ function blend(mode: string, base: number, c: number): number {
       return c <= 0 ? 0 : clamp01(1 - (1 - base) / c)
     case 'linearBurn':
       return clamp01(base + c - 1)
+    case 'screen':
+      return 1 - (1 - base) * (1 - c)
+    case 'lighten':
+      return Math.max(base, c)
+    case 'colorDodge':
+      return c >= 1 ? 1 : clamp01(base / (1 - c))
+    case 'linearDodge':
+      return clamp01(base + c)
     default:
       return c
   }

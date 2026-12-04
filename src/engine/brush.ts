@@ -74,7 +74,24 @@ export const DUAL_MODES = [
 ] as const
 export const CONTROLS = ['off', 'fade', 'pressure', 'tilt'] as const
 export const ANGLE_CONTROLS = ['off', 'fade', 'pressure', 'tilt', 'initialDirection', 'direction'] as const
-export const BLEND_MODES = ['normal', 'multiply', 'darken', 'colorBurn', 'linearBurn'] as const
+export const BLEND_MODES = ['normal', 'multiply', 'darken', 'colorBurn', 'linearBurn', 'screen', 'lighten', 'colorDodge', 'linearDodge'] as const
+/** Each darkening blend mode and its lightening twin (Photoshop's own pairs). */
+const DARK_TO_LIGHT: Record<string, string> = { multiply: 'screen', darken: 'lighten', colorBurn: 'colorDodge', linearBurn: 'linearDodge' }
+const LIGHT_TO_DARK: Record<string, string> = Object.fromEntries(Object.entries(DARK_TO_LIGHT).map(([d, l]) => [l, d]))
+
+/** Is this paper dark (perceived lightness under 0.4)? Colours are 0..1 RGB. */
+export const isDarkPaper = (rgb: readonly number[]): boolean => 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2] < 0.4
+
+/**
+ * Fit the brush's blend mode to the paper: on dark paper a darkening mode (multiply, darken,
+ * burn) would turn a light brush colour dark and vanish, so it becomes its lightening twin
+ * (screen, lighten, dodge); on light paper the other way round. Everything else is kept.
+ */
+export function fitPaper(b: Brush, dark: boolean): Brush {
+  const m = b.blendMode as string
+  const to = dark ? DARK_TO_LIGHT[m] : LIGHT_TO_DARK[m]
+  return to ? { ...b, blendMode: to } : b
+}
 
 export type GeneValue = number | boolean | string
 

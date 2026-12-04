@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
-  import { type Brush, genesOf, type StepId, STEPS } from '../engine/brush'
+  import { onMount, untrack } from 'svelte'
+  import { type Brush, fitPaper, genesOf, isDarkPaper, type StepId, STEPS } from '../engine/brush'
   import { become, MATERIAL_BY_ID, MATERIALS, materialBrush, materialOf } from '../engine/material'
   import { ASPECTS, breed, OPPOSITE_NUDGE, exploreRound, findSpecial, GENE_BY_ID_STEP, nudgesFor, placeByFantasy, stepsToVary, WORK_ASPECTS, workGenesOf } from '../engine/evolve'
   import type { Path } from '../engine/path'
@@ -84,6 +84,16 @@
   const bg = $derived(hexToRgb(bgHex))
   const sceneStep = $derived<StepId>(mode === 'steps' ? step.id : 'tip')
   const scene = $derived({ fg, bg, paper: hexToRgb(paperHex), plain, step: sceneStep, scribble })
+  /** Dark paper: brushes use the lightening twin of their blend mode, so a light brush colour stays light. */
+  const darkPaper = $derived(isDarkPaper(hexToRgb(paperHex)))
+  const fit = (b: Brush) => fitPaper(b, darkPaper)
+  $effect(() => {
+    const d = darkPaper
+    untrack(() => {
+      const next = candidates.map((b) => fitPaper(b, d))
+      if (next.some((b, i) => b !== candidates[i])) candidates = next
+    })
+  })
   const varySteps = $derived<StepId[]>(mode === 'explore' ? (work.length ? [...new Set(workGenesOf(work).map(GENE_BY_ID_STEP))] : stepsToVary(kept)) : [step.id])
   const nudges = $derived(nudgesFor(varySteps))
   const stepGenes = $derived(genesOf(step.id))
@@ -104,6 +114,7 @@
 
   /** Show a new round of nine and record it in the undo tree as a child of the current round. */
   function setGeneration(kids: Brush[], kidTags: (string | null)[] = []) {
+    kids = kids.map(fit)
     candidates = kids
     tags = kidTags
     gen++
@@ -131,7 +142,7 @@
     rounds = n.rounds
     kept = [...n.kept]
     fine = n.fine
-    candidates = n.candidates
+    candidates = n.candidates.map(fit)
     tags = n.tags
     gen = n.gen
     hearted = !!n.heart
@@ -172,7 +183,7 @@
   }
 
   /** Tiny rendering used to keep the nine cards looking different from each other. */
-  const lookFor = (st: StepId) => (b: Brush) => renderScene(b, 5, { w: 60, h: 36, fg, bg, paper: hexToRgb(paperHex), plain: true, step: st, scribble: [], draft: true }).rgb
+  const lookFor = (st: StepId) => (b: Brush) => renderScene(fit(b), 5, { w: 60, h: 36, fg, bg, paper: hexToRgb(paperHex), plain: true, step: st, scribble: [], draft: true }).rgb
 
   function breedFrom(parents: Brush[], opts: { explore?: boolean; nudge?: string | string[] } = {}) {
     rounds++
@@ -346,7 +357,7 @@
     saved = (await get<Saved[]>('saved')) ?? []
     if (sess && Array.isArray(sess.candidates) && sess.candidates.length) {
       ;({ stepIdx, rounds, gen, candidates, visited, locks, fgHex, bgHex, paperHex, plain, simulate, scribble } = sess as never)
-      candidates = candidates.map(withMaterial)
+      candidates = candidates.map(withMaterial).map(fit)
       tags = (sess.tags as (string | null)[]) ?? []
       heart = (sess.heart as string[]) ?? []
       hearted = !!sess.hearted

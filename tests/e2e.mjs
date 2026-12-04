@@ -54,6 +54,24 @@ try {
   await page.waitForTimeout(400)
   if ((await pixels(1)) === plainBefore) fail('theme: cards did not change colour')
   if (shots) await page.screenshot({ path: `${shots}/1b-theme.png` })
+  // dark paper: every card's stroke must stay visible (light brush colours, lightening blend modes)
+  await page.locator('.theme[data-theme="forest"]').click()
+  await page.getByText('Plain paper').click()
+  await page.waitForTimeout(600)
+  const lifts = Array(9).fill(0) // cards animate their stroke, so sample a few times
+  for (let t = 0; t < 6; t++) {
+    for (let i = 0; i < 9; i++) lifts[i] = Math.max(lifts[i], await cards.nth(i).locator('canvas').evaluate((c) => {
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+      const paper = (d[0] + d[1] + d[2]) / 3
+      let best = 0
+      for (let k = 0; k < d.length; k += 4) best = Math.max(best, (d[k] + d[k + 1] + d[k + 2]) / 3 - paper)
+      return Math.round(best)
+    }))
+    await page.waitForTimeout(500)
+  }
+  if (lifts.some((x) => x < 30)) fail(`dark paper: a card is dark on dark (lift per card ${lifts.join(', ')})`)
+  console.log('dark paper: every card visible, lift', lifts.join(', '))
+  await page.getByText('Plain paper').click()
   await page.locator('.theme[data-theme="ink"]').click()
   // a palette holds several brush colours: clicking it again moves to the next one
   const brushColour = () => page.locator('.colourrow input[type=color]').first().inputValue()

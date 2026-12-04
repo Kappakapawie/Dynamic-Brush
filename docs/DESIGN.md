@@ -124,8 +124,12 @@ is repaired before breeding, so a faint pick can't spread.
 Second colour (background: colour mixing, the test strip, the second stroke) and Paper,
 plus one-click themes (`src/ui/themes.ts`: Nature, Space, Beach, Fire, Neon city...) and a
 random "Surprise" pair. A Photoshop brush stores no colour, so the export panel says which
-foreground/background colours to set. Darkening blend modes vanish on dark paper (as in
-Photoshop), so the faint-card repair can switch the blend mode back to Normal.
+foreground/background colours to set. Darkening blend modes (multiply, darken, colour and
+linear burn) vanish on dark paper, as in Photoshop. So the brush's blend mode follows the paper
+(`fitPaper`): on dark paper (lightness under 0.4) every darkening mode becomes its lightening
+twin (screen, lighten, colour dodge, linear dodge) and back on light paper. The light brush
+colours of the dark palettes stay light, and the exported brush paints the same way in
+Photoshop on a dark canvas. Switching between light and dark paper refits the cards on screen.
 
 **Explanations everywhere.** Every control has a mouse-over explanation (texts in
 `src/ui/hints.ts`); the e2e fails if a visible button has none.

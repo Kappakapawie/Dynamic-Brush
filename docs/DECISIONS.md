@@ -61,3 +61,6 @@ The user wants an ink brush to stay an ink brush. Each material gets a signature
 
 ## 0020: Four more texture groups (64 textures)
 The user asked for other texture categories. Added built, liquid, organic and cosmic, six textures each (64 in total). Built, liquid and organic count as real surfaces for realistic cards; cosmic joins pattern and natural on the fantasy side. The tile-speed test checks the average (under 15 ms) with a 40 ms cap per texture, because single timings were noisy while other tests ran.
+
+## 0021: Blend modes follow the paper
+On dark palettes several cards were dark on dark, although the palettes' brush colours are light: the cards used darkening blend modes (multiply, darken, burn), which can only darken the paper. The blend mode now follows the paper: on dark paper each darkening mode becomes its Photoshop lightening twin (screen, lighten, colour dodge, linear dodge), and back on light paper. It changes the brush itself rather than only the preview, so the export paints like the card.

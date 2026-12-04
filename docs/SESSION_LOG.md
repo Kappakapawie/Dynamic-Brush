@@ -16,6 +16,9 @@ Newest at the top. Each entry: date, done, next, blockers, spec status.
 - **Spec status:** 004 done.
 - **Then:** four more texture groups at the user's request (built, liquid, organic, cosmic;
   six each, 64 textures; decision 0020). Cell textures cache their points per tile.
+  Then: on dark palettes cards were dark on dark (darkening blend modes on dark paper); blend
+  modes now follow the paper (screen/lighten/dodge on dark paper; decision 0021). The e2e checks
+  all nine cards are visible on Forest night (4 of 9 were invisible before). 86 tests.
 
 ## 2026-12-04 (UX pass)
 
