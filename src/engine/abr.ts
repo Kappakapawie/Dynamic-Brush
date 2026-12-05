@@ -224,12 +224,12 @@ export function controlIndex(c: string): number {
   return ({ off: 0, fade: 1, pressure: 2, tilt: 3, direction: 6, initialDirection: 7 } as Record<string, number>)[c] ?? 0
 }
 
-function brVr(control: string, fade: number, jitterPct: number): DescValue {
+function brVr(control: string, fade: number, jitterPct: number, minPct = 0): DescValue {
   return obj('brVr', [
     ['bVTy', long(controlIndex(control))],
     ['fStp', long(fade)],
     ['jitter', unit('#Prc', jitterPct)],
-    ['Mnm ', unit('#Prc', 0)],
+    ['Mnm ', unit('#Prc', minPct)],
   ])
 }
 const pct = (v: number) => Math.round(v * 100)
@@ -297,7 +297,7 @@ export function presetDescriptor(e: AbrEntry, ids: PresetIds): DescValue {
     )
   items.push(
     ['usePaintDynamics', bool(true)],
-    ['prVr', brVr(s(b, 'flowControl'), fade, pct(n(b, 'flowJitter')))],
+    ['prVr', brVr(s(b, 'flowControl'), fade, pct(n(b, 'flowJitter')), pct(n(b, 'minFlow') || 0))],
     ['opVr', brVr(s(b, 'opacityControl'), fade, pct(n(b, 'opacityJitter')))],
     ['wtVr', brVr('off', fade, 0)],
     ['mxVr', brVr('off', fade, 0)],

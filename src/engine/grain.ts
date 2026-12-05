@@ -176,7 +176,44 @@ function scanGrain(type: string, seed: number, N: number): Mask {
   return m
 }
 
+/**
+ * Paper tooth for dry media (spec 009): a real paper scan repeated `k` times per tile so its
+ * grain gets that much finer, with its heights spread evenly over 0..1. In Height mode the share
+ * of the tooth a dab fills then follows its flow (pressure) evenly, whatever the paper.
+ */
+const TOOTH: Record<string, [string, number]> = { tooth: ['paper', 1], coldtooth: ['coldpress', 3], laidtooth: ['laid', 2], roughtooth: ['watercolour', 2] }
+
+function toothGrain(type: string, seed: number, N: number): Mask {
+  const [src, k] = TOOTH[type]
+  const base = scanGrain(src, seed, N)
+  const m = makeMask(N, N)
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let sum = 0
+    for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) sum += base.data[((y * k + j) % N) * N + ((x * k + i) % N)]
+    m.data[y * N + x] = sum / (k * k)
+  }
+  // keep only the tooth: take away the paper's large-scale shading (a wrapped box blur)
+  const R = Math.max(2, Math.round(N / 24)), tmp = new Float32Array(N * N), low = new Float32Array(N * N)
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let a = 0
+    for (let d = -R; d <= R; d++) a += m.data[y * N + ((x + d + N) % N)]
+    tmp[y * N + x] = a / (2 * R + 1)
+  }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let a = 0
+    for (let d = -R; d <= R; d++) a += tmp[((y + d + N) % N) * N + x]
+    low[y * N + x] = a / (2 * R + 1)
+  }
+  for (let i = 0; i < N * N; i++) m.data[i] -= low[i]
+  // even out the heights: rank every texel (ties keep their order, so it stays deterministic)
+  const order = Array.from(m.data.keys()).sort((a, b) => m.data[a] - m.data[b] || a - b)
+  const out = makeMask(N, N)
+  order.forEach((idx, rank) => { out.data[idx] = (rank + 0.5) / order.length })
+  return out
+}
+
 function buildGrain(r: GrainRecipe, N: number): Mask {
+  if (TOOTH[r.type]) return toothGrain(r.type, r.seed, N)
   if (SCANS[r.type]) return scanGrain(r.type, r.seed, N)
   const m = makeMask(N, N)
   const seed = r.seed * 104729 + 3

@@ -89,7 +89,7 @@ export function planStroke(b: Brush, path: Path, seed: number, scale = 1): Dab[]
     )
     const flipX = on(b, 'flipX') !== (on(b, 'flipXJitter') && r.next() < 0.5)
     const flipY = on(b, 'flipY') !== (on(b, 'flipYJitter') && r.next() < 0.5)
-    const flow = n(b, 'flow') * ctl('flowControl') * (1 - n(b, 'flowJitter') * r.next())
+    const flow = n(b, 'flow') * lerp(n(b, 'minFlow') || 0, 1, ctl('flowControl')) * (1 - n(b, 'flowJitter') * r.next())
     const opacity = ctl('opacityControl') * (1 - n(b, 'opacityJitter') * r.next())
 
     let depth = n(b, 'grainDepth')

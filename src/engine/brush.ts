@@ -19,7 +19,7 @@ export const STEPS: { id: StepId; name: string; blurb: string }[] = [
 export const TIP_FORMS = ['round', 'ellipse', 'torn', 'bristly', 'grainy', 'splotch'] as const
 /** Textures in groups: realistic cards lean to the real surfaces, fantasy cards to patterns and nature. */
 export const GRAIN_GROUPS = {
-  paper: ['paper', 'watercolour', 'coldpress', 'laid', 'wrinkled', 'handmade', 'cardboard'],
+  paper: ['paper', 'watercolour', 'coldpress', 'laid', 'wrinkled', 'handmade', 'cardboard', 'tooth', 'coldtooth', 'laidtooth', 'roughtooth'],
   fabric: ['canvas', 'burlap', 'fibre', 'linen', 'denim', 'felt', 'knit', 'mesh', 'rope'],
   natural: ['bark', 'wood', 'sand', 'cracked', 'sponge', 'leaf', 'grass', 'fur', 'cork', 'coral', 'leaves', 'treerings'],
   mineral: ['stone', 'concrete', 'marble', 'granite', 'rust', 'terrazzo', 'plaster', 'gravel'],
@@ -42,6 +42,7 @@ export const GRAIN_NAMES: Record<string, string> = {
   bark: 'tree bark', wood: 'wood grain', stone: 'stone', concrete: 'concrete', sand: 'sand', cracked: 'cracked earth',
   crosshatch: 'crosshatch', hatching: 'hatching', stipple: 'stipple', sponge: 'sponge', fibre: 'fibre',
   coldpress: 'cold-press paper', laid: 'laid paper', wrinkled: 'wrinkled paper', handmade: 'handmade paper',
+  tooth: 'fine paper tooth', coldtooth: 'cold-press tooth', laidtooth: 'laid tooth', roughtooth: 'rough tooth',
   linen: 'linen', denim: 'denim', felt: 'felt', knit: 'knit', mesh: 'mesh',
   leaf: 'leaf veins', grass: 'grass', fur: 'fur', cork: 'cork', coral: 'coral',
   marble: 'marble', granite: 'granite', rust: 'rust', terrazzo: 'terrazzo', plaster: 'plaster',
@@ -161,7 +162,7 @@ export const GENES: Gene[] = [
   // 2. Grain (Texture + Noise)
   bool('grainOn', 'grain', 'Grain on', false), // ps: useTexture
   choice('grainType', 'grain', 'Grain type', GRAIN_TYPES, 'paper'),
-  num('grainScale', 'grain', 'Grain scale', 0.25, 3, 1), // ps: textureScale
+  num('grainScale', 'grain', 'Grain scale', 0.15, 3, 1), // ps: textureScale (spec 009: down to 0.15 for a fine paper tooth)
   seed('grainSeed', 'grain', 'Grain variation'),
   bool('grainInvert', 'grain', 'Invert grain', false),
   num('grainBrightness', 'grain', 'Grain brightness', -0.6, 0.6, 0),
@@ -242,6 +243,9 @@ export const GENES: Gene[] = [
   bool('mixInvert', 'grain', 'Mix into the dips', false),
   num('mixAmount', 'grain', 'Mix amount', 0, 1, 0.5),
   num('mixScale', 'grain', 'Second texture size', 0.5, 4, 1), // snapped to ½, 1, 2, 3, 4 so the mix tiles
+  // spec 009: the least flow a light touch still gives (ps: Transfer > Flow > Minimum), so a light
+  // pencil stroke still catches the tops of the paper tooth in Height mode
+  num('minFlow', 'flow', 'Minimum flow', 0, 1, 0),
 ]
 
 export const GENE_BY_ID: Record<string, Gene> = Object.fromEntries(GENES.map((g) => [g.id, g]))

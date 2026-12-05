@@ -64,7 +64,7 @@ describe('materials keep their identity (spec 004)', () => {
       cur = brushes[4]
     }
     expect(seen.size).toBeGreaterThanOrEqual(8)
-    expect(GRAIN_TYPES.length).toBe(90)
+    expect(GRAIN_TYPES.length).toBe(94)
   })
 
   it('signatures only name real settings', () => {
