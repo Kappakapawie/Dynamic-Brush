@@ -57,3 +57,5 @@
   Photoshop allows (preview-only effects named). Spec: `docs/specs/006-marker-and-watercolour.md`.
 - Status: active. Progress (2026-12-05): spec 006 built (Marker, watercolour granulation,
   blooms, bleed). Left: the user judges the look; next bestseller media from the backlog.
+  Spec 007 (true to the tool: the left column always looks like the material) written,
+  waiting for approval.
