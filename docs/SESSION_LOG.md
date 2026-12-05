@@ -2,6 +2,14 @@
 
 Newest at the top. Each entry: date, done, next, blockers, spec status.
 
+## 2026-12-05 (taper push)
+
+- **Done:** Push pair Tighter taper / Wider taper (decision 0032): how much the line thins at a
+  light touch. 120 unit tests, e2e passes.
+- **Next:** The user tries the taper pushes and judges the scans and mixes.
+- **Blockers:** None.
+- **Spec status:** 008 done.
+
 ## 2026-12-05 (spec 008: real textures, always new, texture mixing)
 
 - **Done:** The start screen previews the materials in the standard colours. Spec 008

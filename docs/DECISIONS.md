@@ -94,3 +94,6 @@ The user wanted realistic textures replicated from the real thing, not invented.
 
 ## 0031: Texture mixing bakes two textures into one pattern, including a cut-paper collage
 Photoshop holds one texture per brush, but ours are generated or scanned tiles, so two can merge into one new tile that exports exactly. Six modes: multiply, overlay, big + small, inside (the second in the first's highs or lows), morph, and collage (the user's idea: scissor-cut or torn pieces of the second texture, turned and pasted over the first). The second texture's size snaps to ½, 1, 2, 3 or 4 times the first so the merged tile still repeats; a tile then spans up to four single tiles. Mixes are bred like any setting by column: left cards only mix the tool's own (Texture: real) textures, fantasy cards mix more as rounds heat up, and crossing two cards with + mixes their textures.
+
+## 0032: Tighter / Wider taper is a Push pair
+The user wanted a specific way to make the tip's width answer pressure tighter or wider. Chosen with the user: stroke width (not roundness), as a Push pair like Softer/Crisper. Tighter taper sets size to follow pressure and lowers the minimum size; Wider taper raises it. Pushes can now set a choice setting, not only numbers and switches.

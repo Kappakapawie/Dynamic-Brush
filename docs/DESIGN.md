@@ -238,6 +238,9 @@ locks). Below it:
 - **Push**: chips like Steer. Switch on as many as you like (an opposite, e.g. Smoother for
   Rougher, switches its partner off); they stay on and every round pushes a bit further their
   way. Several pushes add up into one combined push (`combineNudges`, `OPPOSITE_NUDGE`).
+  **Tighter taper / Wider taper** set how the width answers pressure: a tight taper turns size
+  to follow pressure and lowers the minimum size (a hairline at a light touch), a wide one raises
+  it (the line stays full). A push may also set a choice (`sizeControl: 'pressure'`).
 - **Options**: Lively (in Explore and Fine-tune), Play all, Mouse pressure.
 - **Material** (at the very bottom): the current tool and Become… the others.
 - The ♥ "Seems special" chips appear under Steer; Step by step shows its steps and locks there.

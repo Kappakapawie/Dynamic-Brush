@@ -3,7 +3,7 @@ import { anchor, MATERIAL_BY_ID, materialBrush, ownTextures, trueToTool } from '
 import { rng, type Rng } from './random'
 
 /** Word nudges: named directions in settings space. Only genes of the current step apply. */
-export const NUDGES: { id: string; label: string; deltas: Record<string, number | boolean> }[] = [
+export const NUDGES: { id: string; label: string; deltas: Record<string, number | boolean | string> }[] = [
   { id: 'rougher', label: 'Rougher', deltas: { tipRoughness: 0.25, tipPorosity: 0.15, grainDepth: 0.2, grainContrast: 0.2, dualScatter: 0.3, angleJitter: 0.15, roundJitter: 0.15 } },
   { id: 'smoother', label: 'Smoother', deltas: { tipRoughness: -0.25, tipPorosity: -0.15, grainDepth: -0.2, grainContrast: -0.2, dualScatter: -0.3, angleJitter: -0.15, roundJitter: -0.15 } },
   { id: 'softer', label: 'Softer', deltas: { tipHardness: -0.25, grainBrightness: 0.15, flow: -0.15, opacity: -0.1, minDiameter: 0.1 } },
@@ -15,13 +15,16 @@ export const NUDGES: { id: string; label: string; deltas: Record<string, number 
   { id: 'coarser', label: 'Coarser grain', deltas: { grainScale: 0.35, tipDetail: -1.2, dualSize: 0.2 } },
   { id: 'scattered', label: 'More scattered', deltas: { scatter: 0.5, count: 1, countJitter: 0.2, sizeJitter: 0.15 } },
   { id: 'tighter', label: 'Tighter', deltas: { scatter: -0.5, count: -1, sizeJitter: -0.15, angleJitter: -0.15 } },
+  // how the width answers pressure: a tight taper (hairline at a light touch) or a wide one (stays full)
+  { id: 'taper', label: 'Tighter taper', deltas: { sizeControl: 'pressure', minDiameter: -0.5 } },
+  { id: 'wide', label: 'Wider taper', deltas: { minDiameter: 0.5 } },
   { id: 'livelier', label: 'More colour life', deltas: { colorOn: true, hueJitter: 0.04, satJitter: 0.1, briJitter: 0.1, fgbgJitter: 0.15 } },
   { id: 'calmer', label: 'Calmer colour', deltas: { hueJitter: -0.04, satJitter: -0.1, briJitter: -0.1, fgbgJitter: -0.15 } },
 ]
 
 /** Pairs that pull opposite ways: choosing one switches the other off. */
 export const OPPOSITE_NUDGE: Record<string, string> = Object.fromEntries(
-  [['rougher', 'smoother'], ['softer', 'harder'], ['wetter', 'drier'], ['finer', 'coarser'], ['scattered', 'tighter'], ['livelier', 'calmer']]
+  [['rougher', 'smoother'], ['softer', 'harder'], ['wetter', 'drier'], ['finer', 'coarser'], ['scattered', 'tighter'], ['taper', 'wide'], ['livelier', 'calmer']]
     .flatMap(([a, b]) => [[a, b], [b, a]]),
 )
 
@@ -29,7 +32,7 @@ export const OPPOSITE_NUDGE: Record<string, string> = Object.fromEntries(
 function combineNudges(ids: string | readonly string[] | undefined): (typeof NUDGES)[number] | undefined {
   const list = NUDGES.filter((nd) => (typeof ids === 'string' ? [ids] : ids ?? []).includes(nd.id))
   if (list.length <= 1) return list[0]
-  const deltas: Record<string, number | boolean> = {}
+  const deltas: Record<string, number | boolean | string> = {}
   for (const nd of list) for (const [k, v] of Object.entries(nd.deltas)) deltas[k] = typeof v === 'number' && typeof deltas[k] === 'number' ? (deltas[k] as number) + v : v
   return { id: list.map((n) => n.id).join('+'), label: list.map((n) => n.label).join(' + '), deltas }
 }
@@ -457,7 +460,7 @@ function child(parents: Brush[], genes: Gene[], strength: number, nudge: (typeof
     for (const [id, dv] of Object.entries(nudge.deltas)) {
       const g = GENE_BY_ID[id]
       if (!g || !genes.some((x) => x.id === id) || locks.has(id)) continue
-      if (typeof dv === 'boolean') c[id] = dv
+      if (typeof dv !== 'number') c[id] = dv // a switch or a choice
       else c[id] = clampGene(g, (c[id] as number) + dv * (g.kind === 'num' ? (g.max! - g.min!) * 0.5 : 1) * (0.5 + r.next()))
     }
   }

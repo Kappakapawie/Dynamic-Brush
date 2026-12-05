@@ -13,6 +13,8 @@ export const NUDGE_HINTS: Record<string, string> = {
   coarser: 'Coarser grain: bigger texture and coarser edge detail',
   scattered: 'More scattered: dabs spread away from the line, more of them, more size jitter',
   tighter: 'Tighter: dabs stay on the line, fewer of them, less jitter',
+  taper: 'Tighter taper: the line gets thin at a light touch and swells when you press (size follows pressure, a low minimum size)',
+  wide: 'Wider taper: the line stays nearly full width at a light touch (a high minimum size)',
   livelier: 'More colour life: small hue, saturation and brightness shifts along the stroke',
   calmer: 'Calmer colour: fewer colour shifts along the stroke',
 }

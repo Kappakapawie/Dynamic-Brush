@@ -266,6 +266,17 @@ describe('♥ find what is special', () => {
 })
 
 describe('nudges', () => {
+  it('Tighter taper thins the line at light pressure; Wider taper keeps it full (an opposite pair)', () => {
+    const base = { ...materialBrush('charcoal'), sizeControl: 'off', minDiameter: 0.5 }
+    const avg = (id: string) => { const kids = breed([base], { step: ['stroke', 'motion'], fine: true, nudge: id, locks: new Set() }, 3).slice(1); return { min: kids.reduce((a, k) => a + (k.minDiameter as number), 0) / kids.length, kids } }
+    const tight = avg('taper'), wide = avg('wide')
+    expect(tight.min).toBeLessThan(0.4)
+    expect(wide.min).toBeGreaterThan(0.6)
+    for (const k of tight.kids) expect(k.sizeControl).toBe('pressure')
+    expect(OPPOSITE_NUDGE.taper).toBe('wide')
+    expect(nudgesFor('stroke').map((x) => x.id)).toEqual(expect.arrayContaining(['taper', 'wide']))
+  })
+
   it('offers only nudges that touch the steps being varied', () => {
     expect(nudgesFor('colour').map((x) => x.id)).toContain('livelier')
     expect(nudgesFor('tip').map((x) => x.id)).not.toContain('livelier')
