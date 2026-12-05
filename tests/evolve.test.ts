@@ -142,9 +142,13 @@ describe('Explore rounds (every card its own experiment)', () => {
     const { brushes, tags } = exploreRound([parent], [], 7, { depth: 0 })
     expect(brushes).toHaveLength(9)
     expect(tags[0]).toBeNull()
-    expect(tags.slice(1).every((t) => t === 'All new')).toBe(true)
-    const early = brushes.slice(1).reduce((a, b) => a + distance(b, parent, GENES), 0)
-    const late = exploreRound([parent], [], 7, later).brushes.slice(1).reduce((a, b) => a + distance(b, parent, GENES), 0)
+    // a material with grades: two true-to-the-tool cards first (spec 007), the rest all new
+    expect(tags.filter((t) => t === 'True to the tool')).toHaveLength(2)
+    expect(tags.slice(1).every((t) => t === 'All new' || t === 'True to the tool')).toBe(true)
+    const wildSum = (bs: typeof brushes, ts: typeof tags) => bs.reduce((a, b, i) => (i > 0 && ts[i] !== 'True to the tool' ? a + distance(b, parent, GENES) : a), 0)
+    const lr = exploreRound([parent], [], 7, later)
+    const early = wildSum(brushes, tags)
+    const late = wildSum(lr.brushes, lr.tags)
     expect(early).toBeGreaterThan(late)
   })
 
@@ -152,7 +156,8 @@ describe('Explore rounds (every card its own experiment)', () => {
     const { tags } = exploreRound([parent], [], 7, later)
     expect(tags).toContain('A little different')
     expect(tags.some((t) => /^Your colours & mixing · new /.test(t ?? ''))).toBe(true)
-    expect(tags.filter((t) => t?.startsWith('Your ')).length).toBeGreaterThanOrEqual(4)
+    expect(tags.filter((t) => t?.startsWith('Your ')).length).toBeGreaterThanOrEqual(3)
+    expect(tags.filter((t) => t === 'True to the tool')).toHaveLength(2)
     expect(tags).toContain('All new')
   })
 

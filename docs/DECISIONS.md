@@ -85,3 +85,6 @@ The user's idea: the left cards always show the tool's original, realistic textu
 
 ## 0028: A head menu for Explore / Fine-tune / Step by step; Material at the bottom
 The user wanted Fine-tune and Lively as a head menu that changes what the panel shows, and the materials at the very bottom. Chosen with the user: three tabs at the top of the side panel (Explore, Fine-tune, Step by step); Lively stays a switch inside Explore and Fine-tune, because it combines with either. The old Fine-tune chip and the Explore / Step by step buttons are gone.
+
+## 0029: The left column is always true to the tool (grades, spec 007)
+The user wants the starting material to matter: a pencil stroke should always look like a pencil drew it, only soft or hard. Every material (but Texture) gets a grade axis, and each round leads with two cards built from the material at two grades, taking only size and the tool's own texture from your pick; they fill the realistic column. The other columns breed as before, so the right side stays free. Pencil now uses a fine paper texture in subtract mode, because the old height mode looked like solid ink in the card preview.

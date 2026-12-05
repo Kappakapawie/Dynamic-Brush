@@ -11,7 +11,7 @@
  * watercolour is transparent with wet edges; spray is a soft scattered build-up of dots; oil
  * is thick and opaque and blends wet-into-wet with the paint under it (spec 005).
  */
-import { type Brush, clampGene, defaultBrush, GENE_BY_ID, type GeneValue } from './brush'
+import { type Brush, clampGene, defaultBrush, describe, GENE_BY_ID, GENES, type GeneValue } from './brush'
 
 /** A band: [min, max] for numbers, the allowed values for choices, the value for switches. */
 export type Band = readonly [number, number] | readonly string[] | boolean
@@ -20,11 +20,18 @@ export type Material = {
   id: string; name: string; genes: Partial<Brush>; signature: Record<string, Band>; hint: string
   /** The tool's own, realistic textures: the left (realistic) cards use these; the right ones explore others. */
   textures?: readonly string[]
+  /**
+   * True to the tool (spec 007): how real tools of this kind differ, as a grade 0..1 between
+   * two ends (numbers are interpolated, other settings switch at the middle), and the name of
+   * each grade along the way ("4H" .. "8B"). The left column is always built from this.
+   */
+  grades?: { ends: [Partial<Brush>, Partial<Brush>]; names: readonly string[] }
 }
 
 export const MATERIALS: Material[] = [
   {
     id: 'ink', name: 'Ink', hint: 'Crisp, solid lines whose width follows your pressure',
+    grades: { ends: [{ size: 6, minDiameter: 0.85, tipHardness: 1 }, { size: 16, minDiameter: 0.05, tipHardness: 0.9 }], names: ['Fine liner', 'Technical pen', 'Dip pen', 'Brush pen'] },
     textures: ['paper', 'coldpress', 'laid', 'handmade'],
     genes: { tipForm: 'round', tipHardness: 0.92, tipRoughness: 0.05, spacing: 0.06, sizeControl: 'pressure', flow: 1, opacity: 1 },
     signature: {
@@ -36,10 +43,18 @@ export const MATERIALS: Material[] = [
   },
   {
     id: 'pencil', name: 'Pencil', hint: 'A hard, fine point that shows the paper tooth and darkens with pressure',
+    grades: {
+      ends: [
+        // graphite catches only the tops of the paper tooth: a fine paper texture, subtracted
+        { size: 5, tipHardness: 0.95, tipRoughness: 0.1, tipPorosity: 0.25, flow: 0.45, opacity: 0.75, grainMode: 'subtract', grainDepth: 0.95, grainScale: 0.3 },
+        { size: 10, tipHardness: 0.55, tipRoughness: 0.3, tipPorosity: 0.05, flow: 1, opacity: 1, grainMode: 'subtract', grainDepth: 0.8, grainScale: 0.4 },
+      ],
+      names: ['Pencil 4H', 'Pencil 2H', 'Pencil HB', 'Pencil 2B', 'Pencil 4B', 'Pencil 6B', 'Pencil 8B'],
+    },
     textures: ['paper', 'coldpress', 'laid', 'handmade', 'wrinkled'],
     genes: {
       tipForm: 'grainy', tipHardness: 0.85, tipRoughness: 0.15, tipPorosity: 0.15, tipDetail: 7, spacing: 0.08, size: 8,
-      grainOn: true, grainType: 'paper', grainMode: 'height', grainDepth: 0.8, opacityControl: 'pressure', flow: 0.8,
+      grainOn: true, grainType: 'paper', grainMode: 'subtract', grainDepth: 0.85, grainScale: 0.35, opacityControl: 'pressure', flow: 0.8,
     },
     signature: {
       tipForm: ['grainy'], tipHardness: [0.75, 0.95], grainOn: true, grainDepth: [0.5, 1],
@@ -48,6 +63,13 @@ export const MATERIALS: Material[] = [
   },
   {
     id: 'charcoal', name: 'Charcoal', hint: 'Soft, dark and grainy; deep paper texture, darker with pressure',
+    grades: {
+      ends: [
+        { size: 14, flow: 0.5, opacity: 0.7, tipHardness: 0.4, tipPorosity: 0.5, grainDepth: 0.9 },
+        { size: 18, flow: 0.9, opacity: 1, tipHardness: 0.6, tipPorosity: 0.2, grainDepth: 0.6 },
+      ],
+      names: ['Vine charcoal', 'Willow charcoal', 'Charcoal pencil', 'Compressed charcoal'],
+    },
     textures: ['paper', 'coldpress', 'handmade', 'laid', 'cardboard'],
     genes: {
       tipForm: 'grainy', tipHardness: 0.5, tipRoughness: 0.6, tipPorosity: 0.4, spacing: 0.1, angleJitter: 0.3,
@@ -60,6 +82,13 @@ export const MATERIALS: Material[] = [
   },
   {
     id: 'chalk', name: 'Chalk', hint: 'Dry and broken, catching the paper; the mark turns with your stroke',
+    grades: {
+      ends: [
+        { size: 10, tipRoughness: 0.5, tipPorosity: 0.35, flow: 0.7, grainDepth: 0.7, roundness: 0.8 },
+        { size: 22, tipRoughness: 0.85, tipPorosity: 0.55, flow: 0.95, grainDepth: 0.45, roundness: 0.5 },
+      ],
+      names: ['Hard pastel', 'Pastel', 'Soft pastel'],
+    },
     textures: ['concrete', 'plaster', 'asphalt', 'stone', 'paper'],
     genes: {
       tipForm: 'torn', tipHardness: 0.6, tipRoughness: 0.7, tipPorosity: 0.5, spacing: 0.15, roundness: 0.7,
@@ -72,6 +101,10 @@ export const MATERIALS: Material[] = [
   },
   {
     id: 'drybrush', name: 'Dry brush', hint: 'Bristle streaks that skim the paper so it shows through',
+    grades: {
+      ends: [{ flow: 0.5, tipPorosity: 0.65, grainDepth: 0.9 }, { flow: 0.9, tipPorosity: 0.3, grainDepth: 0.5 }],
+      names: ['Scratchy dry brush', 'Dry brush', 'Loaded dry brush'],
+    },
     textures: ['fibre', 'canvas', 'linen', 'paper', 'coldpress'],
     genes: {
       tipForm: 'bristly', tipHardness: 0.8, tipRoughness: 0.5, tipPorosity: 0.35, roundness: 0.5, spacing: 0.05, angleControl: 'direction',
@@ -84,6 +117,10 @@ export const MATERIALS: Material[] = [
   },
   {
     id: 'gouache', name: 'Gouache', hint: 'Opaque, matte paint with crisp edges',
+    grades: {
+      ends: [{ opacity: 0.85, flow: 0.5, tipHardness: 0.55 }, { opacity: 1, flow: 0.85, tipHardness: 0.75 }],
+      names: ['Thin gouache', 'Gouache', 'Thick gouache'],
+    },
     textures: ['canvas', 'paper', 'coldpress', 'handmade', 'linen'],
     genes: {
       tipForm: 'splotch', tipHardness: 0.65, tipRoughness: 0.3, spacing: 0.08, flow: 0.65,
@@ -95,6 +132,13 @@ export const MATERIALS: Material[] = [
   },
   {
     id: 'watercolour', name: 'Watercolour', hint: 'Transparent washes that build up in layers, with wet edges',
+    grades: {
+      ends: [
+        { opacity: 0.35, flow: 0.25, granulation: 0.2, blooms: 0, bleed: 0.2, grainDepth: 0.3 },
+        { opacity: 0.8, flow: 0.45, granulation: 0.7, blooms: 0.6, bleed: 0.7, grainDepth: 0.6 },
+      ],
+      names: ['Light glaze', 'Watercolour wash', 'Rich wash'],
+    },
     textures: ['wash', 'wetinwet', 'backrun', 'tideline', 'pigment', 'salt'],
     genes: {
       tipForm: 'splotch', tipHardness: 0.25, tipRoughness: 0.4, spacing: 0.06, flow: 0.35, wetEdges: true, size: 40,
@@ -112,6 +156,10 @@ export const MATERIALS: Material[] = [
   },
   {
     id: 'marker', name: 'Marker', hint: 'Alcohol marker: see-through, even colour that darkens where strokes overlap',
+    grades: {
+      ends: [{ size: 10, roundness: 1, opacity: 0.55 }, { size: 30, roundness: 0.3, opacity: 0.7 }],
+      names: ['Fine marker', 'Bullet marker', 'Chisel marker'],
+    },
     textures: ['paper', 'laid', 'coldpress'],
     genes: {
       tipForm: 'round', tipHardness: 0.92, tipRoughness: 0.05, roundness: 0.45, angle: 35, spacing: 0.03, size: 26,
@@ -127,6 +175,13 @@ export const MATERIALS: Material[] = [
   },
   {
     id: 'spray', name: 'Spray', hint: 'A soft, scattered build-up of fine dots',
+    grades: {
+      ends: [
+        { size: 30, tipHardness: 0.05, tipPorosity: 0.6, scatter: 0.8, count: 2, sizeJitter: 0.3 },
+        { size: 50, tipHardness: 0.25, tipPorosity: 0.95, scatter: 1.6, count: 5, sizeJitter: 0.6 },
+      ],
+      names: ['Airbrush', 'Fine spray', 'Spray can'],
+    },
     textures: ['concrete', 'brick', 'plaster', 'asphalt', 'cardboard'],
     genes: {
       tipForm: 'grainy', tipHardness: 0.2, tipPorosity: 0.8, tipDetail: 6, spacing: 0.25, scatter: 1.2, bothAxes: true, count: 3,
@@ -139,6 +194,10 @@ export const MATERIALS: Material[] = [
   },
   {
     id: 'oil', name: 'Oil', hint: 'Thick, opaque paint that blends wet-into-wet with the colours under it',
+    grades: {
+      ends: [{ wetness: 0.35, opacity: 0.85, flow: 0.7, tipHardness: 0.7 }, { wetness: 0.9, opacity: 1, flow: 1, tipHardness: 0.85 }],
+      names: ['Oil glaze', 'Oil paint', 'Impasto'],
+    },
     textures: ['canvas', 'linen', 'burlap'],
     genes: {
       tipForm: 'bristly', tipHardness: 0.75, tipRoughness: 0.4, tipPorosity: 0.15, roundness: 0.6, spacing: 0.05, size: 34,
@@ -175,6 +234,54 @@ const RENAMED: Record<string, { material: string; genes: Partial<Brush> }> = {
 /** The material's own realistic textures, or undefined (Texture explores them all). */
 export function ownTextures(b: Brush): readonly string[] | undefined {
   return typeof b.material === 'string' ? MATERIAL_BY_ID[b.material]?.textures : undefined
+}
+
+/** Settings a true card takes from the card you picked: size and texture (only the tool's own), nothing else. */
+const FROM_PICK = ['grainType', 'grainScale', 'grainSeed'] as const
+
+/**
+ * A card true to the tool (spec 007): the material's start brush at a grade (0..1 along its
+ * grade axis), with nothing a real tool of this kind wouldn't do (no colour shifts, scatter,
+ * second tip or exotic modes beyond the tool's own). From `from` it takes the size (scaled
+ * with the grade) and the texture when it is one of the tool's own.
+ */
+export function trueToTool(materialId: string, grade: number, from?: Brush): Brush {
+  const m = MATERIAL_BY_ID[materialId]
+  const base = materialBrush(materialId)
+  if (!m?.grades) return base
+  const g = Math.min(1, Math.max(0, grade))
+  const [lo, hi] = m.grades.ends
+  const out: Brush = { ...base }
+  for (const id of new Set([...Object.keys(lo), ...Object.keys(hi)])) {
+    const a = lo[id] ?? base[id], b = hi[id] ?? base[id]
+    out[id] = typeof a === 'number' && typeof b === 'number' ? clampGene(GENE_BY_ID[id], a + (b - a) * g) : g < 0.5 ? a : b
+  }
+  if (from) {
+    // your size, relative to the tool's own: a bigger brush stays bigger at every grade
+    const rel = Math.min(2, Math.max(0.5, (from.size as number) / (base.size as number)))
+    out.size = clampGene(GENE_BY_ID.size, (out.size as number) * rel)
+    // the texture's scale stays the tool's own where its grades set it (a pencil's fine tooth)
+    if (out.grainOn && from.grainOn && m.textures?.includes(from.grainType as string)) for (const id of FROM_PICK) if (!(id in lo)) out[id] = from[id]
+  }
+  anchor(out, m.id)
+  out.grade = g
+  out.gradeName = m.grades.names[Math.round(g * (m.grades.names.length - 1))]
+  return out
+}
+
+/** Is this card exactly true to its tool at its grade (nothing changed after it was built)? */
+export function isTrue(b: Brush): boolean {
+  if (typeof b.grade !== 'number' || typeof b.material !== 'string') return false
+  const t = trueToTool(b.material, b.grade, b)
+  const free = new Set<string>(['blendMode', 'size', ...FROM_PICK]) // blend mode follows the paper; size and texture come from your pick
+  return GENES.every((g) => free.has(g.id) || t[g.id] === b[g.id])
+}
+
+/** The card label: a true card names its tool and grade ("Pencil 2B · paper texture"), others describe their settings. */
+export function cardLabel(b: Brush): string {
+  if (!isTrue(b) || typeof b.gradeName !== 'string') return describe(b)
+  const rest = describe(b).split(' · ').slice(1).filter((t) => t !== 'marker')
+  return [b.gradeName, ...rest].join(' · ')
 }
 
 /** The starting brush of a material (anchored, so it lies inside its own signature). */
@@ -230,6 +337,7 @@ export function become(b: Brush, materialId: string): Brush {
   if (!m) return b
   const base = materialBrush(materialId)
   const out: Brush = { ...b, material: m.id }
+  delete out.grade; delete out.gradeName
   for (const id of Object.keys(m.signature)) out[id] = base[id]
   return anchor(out)
 }

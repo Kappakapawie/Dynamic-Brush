@@ -1,5 +1,5 @@
-import { type Brush, clampGene, FANCY_GRAINS, GENE_BY_ID, type Gene, genesOf, GRAIN_TYPES, REAL_GRAINS, type StepId } from './brush'
-import { anchor, ownTextures } from './material'
+import { type Brush, clampGene, FANCY_GRAINS, GENE_BY_ID, GENES, type Gene, genesOf, GRAIN_TYPES, REAL_GRAINS, type StepId } from './brush'
+import { anchor, MATERIAL_BY_ID, ownTextures, trueToTool } from './material'
 import { rng, type Rng } from './random'
 
 /** Word nudges: named directions in settings space. Only genes of the current step apply. */
@@ -103,6 +103,8 @@ export type PlanSlot = {
   mood?: Mood
   /** How far this round may go past real tools, 0 (first round) .. 1 (after RAMP_ROUNDS). */
   heat?: number
+  /** Build this card true to the tool (spec 007): the material's grades, not a mutation. */
+  trueTool?: boolean
 }
 
 /** Rounds until the middle and fantasy columns may go all the way (the user: "too extreme too quickly"). */
@@ -160,6 +162,16 @@ function tame(c: Brush, genes: Gene[], loose = 0) {
   if (may.has('grainMode') && EXOTIC_TEXTURE.has(c.grainMode as string)) c.grainMode = 'height'
   if (may.has('grainInvert')) c.grainInvert = false
   if (may.has('dualMode') && EXOTIC_DUAL.has(c.dualMode as string)) c.dualMode = 'multiply'
+}
+
+/**
+ * The grade of a true card: the first one near the grade you picked (or a random one), the
+ * second far from it, so the left column offers two different real tools (a 2H and a 6B).
+ */
+function gradeFor(parent: Brush, idx: number, r: Rng): number {
+  const at = typeof parent.grade === 'number' ? parent.grade : r.next()
+  if (idx === 0) return Math.min(1, Math.max(0, at + (r.next() - 0.5) * 0.3))
+  return at < 0.5 ? 0.6 + 0.4 * r.next() : 0.4 * r.next()
 }
 
 /** Does the brush use a texture that isn't its tool's own? */
@@ -407,8 +419,38 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
     let bestLook: ArrayLike<number> | undefined
     let bestD = -1
     // a few tries per card; with a look, keep trying (up to 12) while every try is too faint
+    // the realistic column is always true to the tool (spec 007): built from the material's grades
+    const trueSlot = !!slot?.trueTool && !!MATERIAL_BY_ID[parents[0].material as string]?.grades
+    const realIdx = trueSlot ? (opts.plan ?? []).slice(0, k - 1).filter((p) => p.trueTool).length : 0
     for (let tries = 0; tries < 3 || (looks && bestD < 0 && tries < 12); tries++) {
+      if (trueSlot) {
+        const may = new Set(slotGenes.map((g) => g.id))
+        const build = (grade: number) => {
+          const c = trueToTool(parents[0].material as string, grade, parents[0])
+          // what you keep stays yours, even on a true card (it may then no longer be exactly true)
+          const keptSteps = new Set(GENES.filter((g) => !g.fixed && !may.has(g.id)).map((g) => g.step))
+          // a fixed setting (size) is never varied: it stays yours only when its part is kept
+          for (const g of GENES) if (!may.has(g.id) && (!g.fixed || keptSteps.has(g.step))) c[g.id] = parents[0][g.id]
+          for (const id of locks) c[id] = parents[0][id]
+          return c
+        }
+        let c = build(gradeFor(parents[0], realIdx, r))
+        let cLook = opts.look?.(c)
+        // too faint (a darkening mode on dark paper, a hard grade): plain mode, then the strong end of the grades
+        if (cLook && inkOf(cLook) < minInk && may.has('blendMode') && c.blendMode !== 'normal') { c.blendMode = 'normal'; cLook = opts.look!(c) }
+        if (cLook && inkOf(cLook) < minInk) {
+          const strong = build(1)
+          if (may.has('blendMode')) strong.blendMode = c.blendMode
+          const sl = opts.look!(strong)
+          if (inkOf(sl) > inkOf(cLook)) { c = strong; cLook = sl }
+        }
+        let d = Math.min(...out.map((o, j) => (looks && cLook ? pixelDistance(looks[j], cLook) : distance(o, c, genes))))
+        if (cLook && inkOf(cLook) < minInk) d = -0.5
+        if (d > bestD) { best = c; bestD = d; bestLook = cLook }
+        continue
+      }
       const c = child(parents, slotGenes, strength, nudge, slotSteps, locks, r)
+      delete c.grade; delete c.gradeName // only a card built true to the tool carries a grade
       if (slot && !slot.genes) for (const id of ENABLERS[slotSteps.length === 1 ? slotSteps[0] : ''] ?? []) if (!locks.has(id)) c[id] = true
       if (slot?.spice) spice(c, slotGenes, r)
       // realistic cards stay realistic; the other columns may go further as rounds go on
@@ -426,19 +468,20 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
       if (d > bestD) { best = c; bestD = d; bestLook = cLook }
     }
     // still too faint after every try (a faint parent): repair it rather than pass it on
-    if (looks && opts.look && inkOf(bestLook!) < minInk) {
+    if (!trueSlot && looks && opts.look && inkOf(bestLook!) < minInk) {
       ({ b: best, look: bestLook } = repairInk(best!, opts.look, minInk, new Set(slotGenes.map((g) => g.id))))
       if (best!.material) { anchor(best!); bestLook = opts.look(best!) }
       // last resort: a small, safe variation of the parent
       for (let t = 0; t < 6 && inkOf(bestLook!) < minInk; t++) {
         const c = anchor(child(parents, slotGenes, 0.15, undefined, slotSteps, locks, r))
+        delete c.grade; delete c.gradeName
         const cl = opts.look(c)
         if (inkOf(cl) > inkOf(bestLook!)) { best = c; bestLook = cl }
       }
     }
     if (looks) looks.push(bestLook!)
     // never return a plain copy of a card already shown
-    if (distance(best!, out[0], slotGenes) === 0 && slotGenes.length > 0) {
+    if (!trueSlot && distance(best!, out[0], slotGenes) === 0 && slotGenes.length > 0) {
       const g = r.pick(slotGenes)
       best![g.id] = g.kind === 'bool' ? !best![g.id] : reroll(g, r)
       anchor(best!)
@@ -574,15 +617,17 @@ export function exploreRound(parents: Brush[], kept: readonly string[], seed: nu
     return placeByFantasy(brushes, [null, ...tags])
   }
   const wild = (tag: string) => { plan.push({ steps: [], genes: free.length ? free : allFree, strength: WILD, spice: true }); tags.push(tag) }
+  // a material with grades gets two true-to-the-tool cards in front (spec 007): six slots for the rest
+  const slots = MATERIAL_BY_ID[parents[0].material as string]?.grades ? 6 : 8
   if ((opts.depth ?? WILD_ROUNDS) < WILD_ROUNDS && heart.length === 0) {
-    while (plan.length < 8) wild('All new')
+    while (plan.length < slots) wild('All new')
   } else {
     plan.push({ steps: [], genes: heart.length ? allFree : free.length ? free : allFree, strength: 0.25 })
     tags.push(heart.length ? 'Closer to ♥' : 'A little different')
     // per-card experiments; "style" (colour + flow) first, it gave the user's favourite rounds
     const rest: Anchor[] = (['colour', 'shape', 'texture', 'motion', 'flow'] as Anchor[]).sort(() => r.next() - 0.5)
     for (const a of ['style', ...rest] as Anchor[]) {
-      if (plan.length >= 6) break
+      if (plan.length >= slots - 2) break
       const vary = genesIn(PARTNER_TABLE[a]).filter((g) => !fixed.has(g) && !GENE_BY_ID[g].fixed)
       // a card whose anchor is entirely free still keeps it; skip if nothing would change
       if (vary.length === 0) continue
@@ -590,10 +635,16 @@ export function exploreRound(parents: Brush[], kept: readonly string[], seed: nu
       plan.push({ steps: [], genes: vary, strength: WILD, enable })
       tags.push(`Your ${ANCHOR_LABEL[a]} · ${says(vary)}`)
     }
-    while (plan.length < 8) wild(heart.length ? 'New around ♥' : 'All new')
+    while (plan.length < slots) wild(heart.length ? 'New around ♥' : 'All new')
   }
   // two cards lean realistic, three stay in between, three go fantasy (spread over the plan)
   const heat = Math.min(1, (opts.depth ?? RAMP_ROUNDS) / RAMP_ROUNDS)
+  // two cards true to the tool lead the round (spec 007): they fill the realistic column
+  if (slots < 8) {
+    const mine = free.length ? free : allFree
+    plan.unshift({ steps: [], genes: mine, strength: 0, trueTool: true }, { steps: [], genes: mine, strength: 0, trueTool: true })
+    tags.unshift('True to the tool', 'True to the tool')
+  }
   MOODS.forEach((m, k) => { if (plan[k]) { plan[k].mood = m; plan[k].heat = heat } })
   const brushes = breed(parents, { step: ALL_STEPS.filter((st) => genesOf(st).some((g) => allFree.includes(g.id))), plan, look: opts.look, nudge: opts.nudge, lively: opts.lively ?? true }, seed)
   return placeByFantasy(brushes, [null, ...tags])
@@ -612,8 +663,9 @@ export const COLUMN_ORDER = [3, 6, 1, 4, 7, 2, 5, 8]
 /** Put the eight new cards into the grid so they run from realistic (left) to fantasy (right). */
 export function placeByFantasy(brushes: Brush[], tags: (string | null)[]): { brushes: Brush[]; tags: (string | null)[] } {
   if (brushes.length !== 9) return { brushes, tags }
-  // a texture that isn't the tool's own never sits in the realistic (left) column
-  const order = brushes.slice(1).map((b, k) => ({ b, t: tags[k + 1], f: fantasyScore(b) + (foreignTexture(b) ? 2 : 0) })).sort((a, b) => a.f - b.f)
+  // true-to-the-tool cards always sit in the realistic (left) column; a texture that isn't the
+  // tool's own never does
+  const order = brushes.slice(1).map((b, k) => ({ b, t: tags[k + 1], f: fantasyScore(b) + (foreignTexture(b) ? 2 : 0) - (typeof b.grade === 'number' ? 100 : 0) })).sort((a, b) => a.f - b.f)
   const outB = [brushes[0]], outT: (string | null)[] = [tags[0]]
   order.forEach((x, k) => { outB[COLUMN_ORDER[k]] = x.b; outT[COLUMN_ORDER[k]] = x.t })
   return { brushes: outB, tags: outT }

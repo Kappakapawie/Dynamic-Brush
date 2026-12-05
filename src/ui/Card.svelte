@@ -1,6 +1,7 @@
 <script lang="ts">
   import { SCRIBBLE } from './scribble'
-  import { type Brush, describe } from '../engine/brush'
+  import type { Brush } from '../engine/brush'
+  import { cardLabel } from '../engine/material'
   import { type Path, type PathPoint, simulatePressure } from '../engine/path'
   import { copyCanvas, StrokeBuffer, type Canvas } from '../engine/raster'
   import { planDual, planStroke } from '../engine/stroke'
@@ -201,7 +202,7 @@
     title="Click to breed from this brush · drag to draw with it"
   ></canvas>
   {#if current}<span class="badge" title={tagHint(tag, true)}>Your brush</span>{:else if tag}<span class="badge tag" title={tagHint(tag, false)}>{tag}</span>{/if}
-  <span class="label" title={LABEL_HINT}>{describe(brush)}</span>
+  <span class="label" title={LABEL_HINT}>{cardLabel(brush)}</span>
   <div class="tools">
     {#if onheart}<button class="icon heart" title="I love this one: find what makes it special and explore around that" aria-label="Heart" onclick={onheart}>♥</button>{/if}
     <button class="icon" title="Play the demo" aria-label="Play demo" onclick={play}>▶</button>

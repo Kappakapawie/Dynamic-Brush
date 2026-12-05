@@ -222,6 +222,19 @@ try {
   await page.getByText('Download .abr brush').click()
   const file = await dl
   console.log('downloaded', file.suggestedFilename())
+  // spec 007: start Pencil, pick right-hand cards for 4 rounds; the left column is still a pencil
+  await page.goto(page.url())
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  await page.getByTestId('material').filter({ hasText: 'Pencil' }).first().click()
+  await page.waitForTimeout(300)
+  for (let round = 0; round < 4; round++) {
+    await cards.nth([2, 5, 8][round % 3]).locator('canvas').click({ position: { x: 20, y: 60 } })
+    await page.waitForTimeout(250)
+  }
+  const penLabels = await page.locator('[data-testid=card] .label').allInnerTexts()
+  if (![3, 6].every((i) => /^Pencil \d?[HB]/.test(penLabels[i] ?? ''))) fail(`Pencil: the left column should stay pencil: ${penLabels.join(' | ')}`)
+  if (shots) await page.screenshot({ path: `${shots}/4b-pencil.png` })
+  console.log('pencil: left column still pencil after 4 right picks')
   // spec 004: materials keep their identity; Texture is one material; Become… swaps the tool
   await page.keyboard.press('Escape')
   await page.goto(page.url())
@@ -235,13 +248,13 @@ try {
     await page.waitForTimeout(250)
   }
   const labels = await page.locator('[data-testid=card] .label').allInnerTexts()
-  if (labels.some((l) => !l.startsWith('Round tip'))) fail(`Ink: every card should keep a round tip after 5 rounds: ${labels.join(' | ')}`)
+  if (labels.some((l) => !/^(Round tip|Fine liner|Technical pen|Dip pen|Brush pen)/.test(l))) fail(`Ink: every card should keep a round tip after 5 rounds: ${labels.join(' | ')}`)
   if (!(await page.locator('header .mat').innerText()).includes('Ink')) fail('top bar does not name the material')
   await page.locator('.become[data-material="charcoal"]').click()
   await page.waitForTimeout(300)
   if (!(await page.locator('header .mat').innerText()).includes('Charcoal')) fail('Become Charcoal did not change the material')
   const charLabels = await page.locator('[data-testid=card] .label').allInnerTexts()
-  if (charLabels.some((l) => !/^(Grainy|Torn) tip/.test(l))) fail(`Charcoal: every card needs a grainy or torn tip: ${charLabels.join(' | ')}`)
+  if (charLabels.some((l) => !/^((Grainy|Torn) tip|Vine|Willow|Charcoal pencil|Compressed)/.test(l))) fail(`Charcoal: every card needs a grainy or torn tip: ${charLabels.join(' | ')}`)
   if (shots) await page.screenshot({ path: `${shots}/5-become.png` })
   console.log('materials: ink kept 5 rounds; became charcoal')
   // spec 005: Become Oil makes every card wet paint

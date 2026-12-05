@@ -90,6 +90,20 @@ spray, canvas for oil, the wash group for watercolour...). Realistic (left) card
 one of them; fantasy (right) cards mostly explore other textures; a card with a foreign texture
 is always placed right of the tool's own (decision 0027). `tools/material-sheet.ts` writes a test sheet to judge every material by eye.
 
+**True to the tool (spec 007).** Every material except Texture has a **grade axis**
+(`grades`: two ends interpolated by a grade 0..1, plus names): Pencil 4H → 8B, vine →
+compressed charcoal, hard → soft pastel, fine liner → brush pen, scratchy → loaded dry
+brush, thin → thick gouache, light glaze → rich wash, fine → chisel marker, airbrush →
+spray can, oil glaze → impasto. `trueToTool(material, grade, from)` builds a card that is
+exactly the tool at that grade, taking only the size (relative, ×0.5-2) and the tool's own
+texture from your pick. Every round of a graded material leads with two such cards (one near
+your grade, one far from it), placed in the left column; so after any number of fantasy
+picks there is always a real pencil to click back to. Their label names the grade ("Pencil 6B ·
+paper texture", `cardLabel`); `isTrue` tells whether a card still is exactly true. A true card
+that is too faint (a darkening mode on dark paper) switches to normal mode, then to the strong
+end of its grades. Pencil draws with graphite on the tops of the paper tooth: a fine paper
+texture in subtract mode (decision 0029).
+
 ## Evolution model
 
 **Explore (the main screen).** Every card is a whole brush: breeding varies every step

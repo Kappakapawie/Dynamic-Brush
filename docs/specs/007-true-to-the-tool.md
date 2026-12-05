@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Blocked by: None
 
 # 007: True to the tool (the left column always looks like the material)
@@ -78,3 +78,11 @@ way back toward a true pencil.
 - Real pencil smudging by finger (blending) for soft pencils: soft grades get a softer edge
   only, no wet mixing.
 - A separate "Back to the tool" button: the left column is that option every round.
+
+## Comments
+
+- 2026-12-05, built: approved as written. Grades live in `MATERIALS[].grades` (two ends + names)
+  rather than a separate `true` profile: the strict settings are the material's start brush, so
+  a true card is the start brush at a grade. The two true cards are extra plan slots (the round
+  keeps six of its other cards). Labels use the grade name ("Pencil 2B · paper texture"),
+  through `cardLabel`, not `describe()`. Pencil's texture changed to subtract mode (decision 0029).
