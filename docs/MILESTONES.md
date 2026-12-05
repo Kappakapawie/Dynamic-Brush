@@ -49,3 +49,10 @@
 - Status: active. Progress (2026-12-04): spec 005 built: wetness gene and wet rendering,
   Oil material, Mixer Brush export learned from the user's preset. Left: the user checks an
   exported Oil brush in Photoshop; Procreate wet mix with M3.
+
+## M5: Bestseller media
+- Goals: G1, G2, G3
+- Done when: the media that sell best on Creative Market look real in our cards: an alcohol
+  Marker material and a Watercolour that granulates, blooms and bleeds, exported as close as
+  Photoshop allows (preview-only effects named). Spec: `docs/specs/006-marker-and-watercolour.md`.
+- Status: planned. Progress (2026-12-05): spec 006 written, waiting for approval.
