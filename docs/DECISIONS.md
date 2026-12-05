@@ -70,3 +70,6 @@ The user wants strokes to mix like oil paint. After trying a demo they chose one
 
 ## 0023: Marker material and real watercolour effects (from the bestsellers)
 The two best-selling Procreate packs on Creative Market are a realistic watercolour set and a realistic alcohol marker set. Markers are a new material (transparent even colour, multiply so overlaps darken, constant nib, ink pooling, slight bleed); Watercolour gains granulation, blooms and bleed. These four are preview effects that Photoshop brushes can't store: export uses the closest Photoshop settings and the export panel names what is preview only, decided with the user. Every other material keeps them at 0.
+
+## 0024: Wet looks come from smooth clumps and runny liquid, never from fine noise
+The user's rule after the watercolour lost its wet look: show wetness as soft clumps of pigment, smooth halos, pooled darker rims and colours running into each other. Fine per-pixel noise or grit reads as dry pigment and does the opposite. Wet effects (granulation, bleed, blooms, wet mixing) must stay smooth; noise belongs to dry media (pencil, charcoal, chalk, spray).
