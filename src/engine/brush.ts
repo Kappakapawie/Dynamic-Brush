@@ -26,12 +26,13 @@ export const GRAIN_GROUPS = {
   pattern: ['crosshatch', 'hatching', 'stipple', 'halftone', 'woodcut', 'ripples', 'scales', 'honeycomb'],
   built: ['brick', 'tiles', 'planks', 'diamondplate', 'chainlink', 'asphalt'],
   liquid: ['drips', 'bubbles', 'splatter', 'oilslick', 'raindrops', 'caustics'],
+  wash: ['wash', 'wetinwet', 'backrun', 'tideline', 'pigment', 'salt'],
   organic: ['skin', 'feathers', 'snakeskin', 'cells', 'lichen', 'fingerprint'],
   cosmic: ['stars', 'nebula', 'crystals', 'glitch', 'circuit', 'runes'],
 } as const
 export const GRAIN_TYPES = Object.values(GRAIN_GROUPS).flat() as readonly string[]
-/** Real surfaces (paper, fabric, mineral, built, liquid, organic) and the fancier rest (pattern, natural, cosmic). */
-export const REAL_GRAINS: readonly string[] = [...GRAIN_GROUPS.paper, ...GRAIN_GROUPS.fabric, ...GRAIN_GROUPS.mineral, ...GRAIN_GROUPS.built, ...GRAIN_GROUPS.liquid, ...GRAIN_GROUPS.organic]
+/** Real surfaces (paper, fabric, mineral, built, liquid, wash, organic) and the fancier rest (pattern, natural, cosmic). */
+export const REAL_GRAINS: readonly string[] = [...GRAIN_GROUPS.paper, ...GRAIN_GROUPS.fabric, ...GRAIN_GROUPS.mineral, ...GRAIN_GROUPS.built, ...GRAIN_GROUPS.liquid, ...GRAIN_GROUPS.wash, ...GRAIN_GROUPS.organic]
 export const FANCY_GRAINS: readonly string[] = [...GRAIN_GROUPS.pattern, ...GRAIN_GROUPS.natural, ...GRAIN_GROUPS.cosmic]
 
 /** Plain names for the card labels. */
@@ -46,6 +47,7 @@ export const GRAIN_NAMES: Record<string, string> = {
   halftone: 'halftone', woodcut: 'woodcut', ripples: 'ripples', scales: 'scales', honeycomb: 'honeycomb',
   brick: 'brick', tiles: 'tiles', planks: 'wood planks', diamondplate: 'tread plate', chainlink: 'chain-link', asphalt: 'asphalt',
   drips: 'drips', bubbles: 'bubbles', splatter: 'splatter', oilslick: 'oil slick', raindrops: 'raindrops', caustics: 'caustics',
+  wash: 'flat wash', wetinwet: 'wet-in-wet', backrun: 'backrun', tideline: 'tide line', pigment: 'pigment clumps', salt: 'salt burst',
   skin: 'skin', feathers: 'feathers', snakeskin: 'snakeskin', cells: 'cells', lichen: 'lichen', fingerprint: 'fingerprint',
   stars: 'stars', nebula: 'nebula', crystals: 'crystals', glitch: 'glitch', circuit: 'circuit board', runes: 'runes',
 }

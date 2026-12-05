@@ -64,11 +64,25 @@ describe('materials keep their identity (spec 004)', () => {
       cur = brushes[4]
     }
     expect(seen.size).toBeGreaterThanOrEqual(8)
-    expect(GRAIN_TYPES.length).toBe(64)
+    expect(GRAIN_TYPES.length).toBe(70)
   })
 
   it('signatures only name real settings', () => {
     const ids = new Set(GENES.map((g) => g.id))
     for (const m of MATERIALS) for (const id of Object.keys(m.signature)) expect(ids.has(id), `${m.id}.${id}`).toBe(true)
+  })
+})
+
+describe('textures run from the tool\'s own (left) to others (right)', () => {
+  it('realistic cards use the material\'s own textures; fantasy cards explore others', () => {
+    let foreignRight = 0, right = 0
+    for (const m of MATERIALS.filter((x) => x.textures)) {
+      for (const seed of [1, 2, 3, 4]) for (const depth of [1, 8]) {
+        const { brushes } = exploreRound([materialBrush(m.id)], [], seed, { depth })
+        for (const k of [3, 6]) if (brushes[k].grainOn) expect(m.textures, `${m.id} left card`).toContain(brushes[k].grainType)
+        for (const k of [2, 5, 8]) if (brushes[k].grainOn) { right++; if (!m.textures!.includes(brushes[k].grainType as string)) foreignRight++ }
+      }
+    }
+    expect(foreignRight / right).toBeGreaterThan(0.3)
   })
 })

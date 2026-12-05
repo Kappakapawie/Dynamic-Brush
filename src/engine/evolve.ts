@@ -1,5 +1,5 @@
-import { type Brush, clampGene, FANCY_GRAINS, GENE_BY_ID, type Gene, genesOf, REAL_GRAINS, type StepId } from './brush'
-import { anchor } from './material'
+import { type Brush, clampGene, FANCY_GRAINS, GENE_BY_ID, type Gene, genesOf, GRAIN_TYPES, REAL_GRAINS, type StepId } from './brush'
+import { anchor, ownTextures } from './material'
 import { rng, type Rng } from './random'
 
 /** Word nudges: named directions in settings space. Only genes of the current step apply. */
@@ -131,6 +131,8 @@ export function fantasyScore(b: Brush): number {
   if (b.dualOn) f += 0.3 + (num(b, 'dualScatter') / 2) * 0.3 + (EXOTIC_DUAL.has(b.dualMode as string) ? 0.3 : 0)
   if (num(b, 'spacing') > 0.5) f += 0.3
   f += num(b, 'opacityJitter') * 0.3 + num(b, 'flowJitter') * 0.2
+  // a texture that isn't the tool's own leans right; a pattern or cosmic one more so
+  if (foreignTexture(b)) f += FANCY_GRAINS.includes(b.grainType as string) ? 0.4 : 0.2
   return f
 }
 
@@ -158,6 +160,30 @@ function tame(c: Brush, genes: Gene[], loose = 0) {
   if (may.has('grainMode') && EXOTIC_TEXTURE.has(c.grainMode as string)) c.grainMode = 'height'
   if (may.has('grainInvert')) c.grainInvert = false
   if (may.has('dualMode') && EXOTIC_DUAL.has(c.dualMode as string)) c.dualMode = 'multiply'
+}
+
+/** Does the brush use a texture that isn't its tool's own? */
+const foreignTexture = (b: Brush) => { const own = ownTextures(b); return !!(b.grainOn && own && !own.includes(b.grainType as string)) }
+
+/**
+ * Textures run from the tool's own (left) to others (right): realistic cards always use one of
+ * the material's own textures; fantasy cards mostly leave them for other surfaces and patterns
+ * (real ones first, anything once the round is hot). In between leans to the own textures in
+ * early rounds and is free later.
+ */
+function textureByColumn(c: Brush, mood: Mood | undefined, genes: Gene[], r: Rng, heat: number) {
+  const own = ownTextures(c)
+  if (!own || !genes.some((g) => g.id === 'grainType')) return
+  const mine = own.includes(c.grainType as string)
+  // realistic: one of the tool's own textures, and now and then a different one of them
+  if (mood === 'real' && c.grainOn && (!mine || r.next() < 0.5)) c.grainType = r.pick(own.filter((t) => t !== c.grainType))
+  // in between: early rounds still lean to the tool's own textures, later ones are free
+  if (mood === 'mid' && c.grainOn && !mine && r.next() < 0.6 * (1 - heat)) c.grainType = r.pick(own)
+  if (mood === 'fantasy' && mine && r.next() < 0.25 + 0.45 * heat) {
+    if (genes.some((g) => g.id === 'grainOn')) c.grainOn = true
+    const pool = (heat < 0.5 ? REAL_GRAINS : GRAIN_TYPES).filter((t) => !own.includes(t))
+    c.grainType = r.pick(pool)
+  }
 }
 
 /**
@@ -392,6 +418,7 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
       else if (slot?.mood === 'fantasy') { tame(c, slotGenes, 0.35 + 0.65 * heat); craze(c, slotGenes, r, heat) }
       for (const id of slot?.enable ?? []) if (slotGenes.some((g) => g.id === id)) c[id] = true
       anchor(c) // the material's signature always wins: an ink brush stays ink (spec 004)
+      textureByColumn(c, slot?.mood, slotGenes, r, heat)
       const cLook = opts.look?.(c)
       let d = Math.min(...out.map((o, j) => (looks && cLook ? pixelDistance(looks[j], cLook) : distance(o, c, slotGenes))))
       if (opts.lively && cLook) d += liveliness(cLook) * LIVELY_WEIGHT
@@ -585,7 +612,8 @@ export const COLUMN_ORDER = [3, 6, 1, 4, 7, 2, 5, 8]
 /** Put the eight new cards into the grid so they run from realistic (left) to fantasy (right). */
 export function placeByFantasy(brushes: Brush[], tags: (string | null)[]): { brushes: Brush[]; tags: (string | null)[] } {
   if (brushes.length !== 9) return { brushes, tags }
-  const order = brushes.slice(1).map((b, k) => ({ b, t: tags[k + 1], f: fantasyScore(b) })).sort((a, b) => a.f - b.f)
+  // a texture that isn't the tool's own never sits in the realistic (left) column
+  const order = brushes.slice(1).map((b, k) => ({ b, t: tags[k + 1], f: fantasyScore(b) + (foreignTexture(b) ? 2 : 0) })).sort((a, b) => a.f - b.f)
   const outB = [brushes[0]], outT: (string | null)[] = [tags[0]]
   order.forEach((x, k) => { outB[COLUMN_ORDER[k]] = x.b; outT[COLUMN_ORDER[k]] = x.t })
   return { brushes: outB, tags: outT }

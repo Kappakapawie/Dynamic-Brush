@@ -467,6 +467,49 @@ function buildGrain(r: GrainRecipe, N: number): Mask {
           val = (1 - Math.min(1, (c.f2 - c.f1) * 4)) ** 2
           break
         }
+        // --- watercolour washes (decision 0026): smooth pigment patterns, no grit (wet looks are smooth) ---
+        case 'wash': {
+          // a flat wash that dried a little unevenly: soft mottling
+          const f = fbm(seed, u * 3, v * 3, 3, 3)
+          val = smooth(0.2, 0.8, f) * 0.7 + fbm(seed + 1, u * 7, v * 7, 2, 7) * 0.3
+          break
+        }
+        case 'wetinwet': {
+          // colour dropped into wet paper: soft blotches whose edges gather a little pigment
+          const w = fbm(seed + 2, u * 2, v * 2, 2, 2)
+          const f = fbm(seed, u * 4 + w * 1.5, v * 4 + w * 1.5, 3, 4)
+          val = smooth(0.35, 0.65, f) * 0.75 + (1 - Math.min(1, Math.abs(f - 0.5) * 7)) * 0.25
+          break
+        }
+        case 'backrun': {
+          // cauliflower backruns: pale pools ringed by jagged dark tide marks
+          const w = fbm(seed + 3, u * 6, v * 6, 3, 6) * 0.6
+          const c = worley(seed, u * 4 + w, v * 4 + w, 4)
+          val = 0.3 * smooth(0.15, 0.6, c.f1) + 0.7 * (1 - smooth(0, 0.14, c.f2 - c.f1))
+          break
+        }
+        case 'tideline': {
+          // drying rings: pigment builds up toward each edge, then drops off
+          const f = fbm(seed, u * 3, v * 3, 3, 3)
+          const band = (f * 5) % 1
+          val = 0.25 + 0.75 * band ** 3
+          break
+        }
+        case 'pigment': {
+          // granulating pigment: soft clumps settled in the paper, never grit
+          const w = fbm(seed + 4, u * 5, v * 5, 2, 5) * 0.5
+          const c = worley(seed, u * 10 + w, v * 10 + w, 10)
+          val = (1 - smooth(0, 0.75, c.f1)) * 0.7 + fbm(seed + 1, u * 3, v * 3, 2, 3) * 0.3
+          break
+        }
+        case 'salt': {
+          // salt on a wet wash: pale starbursts with feathery spikes
+          const c = cells(seed, u, v, 7)
+          const spikes = 1 + 0.35 * Math.sin(Math.atan2(c.dy, c.dx) * 7 + hash(seed, c.id, 9) * 6.28)
+          const r = (0.12 + 0.22 * hash(seed, c.id, 10)) * spikes
+          val = (0.5 + 0.5 * fbm(seed + 5, u * 3, v * 3, 2, 3)) * (1 - 0.75 * (1 - smooth(r * 0.5, r, c.f1)))
+          break
+        }
         // --- organic / creature ---
         case 'skin': {
           // soft skin: pores and fine criss-cross creases

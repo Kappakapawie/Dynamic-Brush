@@ -16,11 +16,16 @@ import { type Brush, clampGene, defaultBrush, GENE_BY_ID, type GeneValue } from 
 /** A band: [min, max] for numbers, the allowed values for choices, the value for switches. */
 export type Band = readonly [number, number] | readonly string[] | boolean
 
-export type Material = { id: string; name: string; genes: Partial<Brush>; signature: Record<string, Band>; hint: string }
+export type Material = {
+  id: string; name: string; genes: Partial<Brush>; signature: Record<string, Band>; hint: string
+  /** The tool's own, realistic textures: the left (realistic) cards use these; the right ones explore others. */
+  textures?: readonly string[]
+}
 
 export const MATERIALS: Material[] = [
   {
     id: 'ink', name: 'Ink', hint: 'Crisp, solid lines whose width follows your pressure',
+    textures: ['paper', 'coldpress', 'laid', 'handmade'],
     genes: { tipForm: 'round', tipHardness: 0.92, tipRoughness: 0.05, spacing: 0.06, sizeControl: 'pressure', flow: 1, opacity: 1 },
     signature: {
       tipForm: ['round'], tipHardness: [0.85, 1], tipRoughness: [0, 0.15], tipPorosity: [0, 0.1],
@@ -31,6 +36,7 @@ export const MATERIALS: Material[] = [
   },
   {
     id: 'pencil', name: 'Pencil', hint: 'A hard, fine point that shows the paper tooth and darkens with pressure',
+    textures: ['paper', 'coldpress', 'laid', 'handmade', 'wrinkled'],
     genes: {
       tipForm: 'grainy', tipHardness: 0.85, tipRoughness: 0.15, tipPorosity: 0.15, tipDetail: 7, spacing: 0.08, size: 8,
       grainOn: true, grainType: 'paper', grainMode: 'height', grainDepth: 0.8, opacityControl: 'pressure', flow: 0.8,
@@ -42,6 +48,7 @@ export const MATERIALS: Material[] = [
   },
   {
     id: 'charcoal', name: 'Charcoal', hint: 'Soft, dark and grainy; deep paper texture, darker with pressure',
+    textures: ['paper', 'coldpress', 'handmade', 'laid', 'cardboard'],
     genes: {
       tipForm: 'grainy', tipHardness: 0.5, tipRoughness: 0.6, tipPorosity: 0.4, spacing: 0.1, angleJitter: 0.3,
       grainOn: true, grainType: 'paper', grainMode: 'height', grainDepth: 0.7, opacityControl: 'pressure', flow: 0.7,
@@ -53,6 +60,7 @@ export const MATERIALS: Material[] = [
   },
   {
     id: 'chalk', name: 'Chalk', hint: 'Dry and broken, catching the paper; the mark turns with your stroke',
+    textures: ['concrete', 'plaster', 'asphalt', 'stone', 'paper'],
     genes: {
       tipForm: 'torn', tipHardness: 0.6, tipRoughness: 0.7, tipPorosity: 0.5, spacing: 0.15, roundness: 0.7,
       grainOn: true, grainType: 'concrete', grainMode: 'subtract', grainDepth: 0.6, angleControl: 'direction',
@@ -64,6 +72,7 @@ export const MATERIALS: Material[] = [
   },
   {
     id: 'drybrush', name: 'Dry brush', hint: 'Bristle streaks that skim the paper so it shows through',
+    textures: ['fibre', 'canvas', 'linen', 'paper', 'coldpress'],
     genes: {
       tipForm: 'bristly', tipHardness: 0.8, tipRoughness: 0.5, tipPorosity: 0.35, roundness: 0.5, spacing: 0.05, angleControl: 'direction',
       grainOn: true, grainType: 'fibre', grainMode: 'linearHeight', grainDepth: 0.5, opacityControl: 'pressure',
@@ -75,6 +84,7 @@ export const MATERIALS: Material[] = [
   },
   {
     id: 'gouache', name: 'Gouache', hint: 'Opaque, matte paint with crisp edges',
+    textures: ['canvas', 'paper', 'coldpress', 'handmade', 'linen'],
     genes: {
       tipForm: 'splotch', tipHardness: 0.65, tipRoughness: 0.3, spacing: 0.08, flow: 0.65,
       grainOn: true, grainType: 'canvas', grainMode: 'multiply', grainDepth: 0.3, colorOn: true, briJitter: 0.08, opacity: 0.95,
@@ -85,20 +95,24 @@ export const MATERIALS: Material[] = [
   },
   {
     id: 'watercolour', name: 'Watercolour', hint: 'Transparent washes that build up in layers, with wet edges',
+    textures: ['wash', 'wetinwet', 'backrun', 'tideline', 'pigment', 'salt'],
     genes: {
       tipForm: 'splotch', tipHardness: 0.25, tipRoughness: 0.4, spacing: 0.06, flow: 0.35, wetEdges: true, size: 40,
-      grainOn: false, colorOn: true, fgbgJitter: 0.3, colorPerTip: false,
+      grainOn: true, grainType: 'wetinwet', grainMode: 'multiply', grainDepth: 0.5, grainScale: 1.6, grainEachTip: false,
+      colorOn: true, fgbgJitter: 0.3, colorPerTip: false,
       granulation: 0.35, blooms: 0.4, bleed: 0.4,
     },
     signature: {
       tipForm: ['splotch'], tipHardness: [0, 0.4], flow: [0.2, 0.45], opacity: [0.3, 0.85], wetEdges: true, scatter: [0, 0.15], dualOn: false, wetness: [0, 0.8],
       granulation: [0.2, 1], blooms: [0, 0.8], bleed: [0.2, 1],
-      // wet looks are smooth (decision 0024): no paper grain or noise; granulation does the paper's work
-      grainOn: false, noise: false,
+      // wet looks are smooth (decisions 0024-0026): no paper grain or noise, only the watercolour wash textures
+      grainOn: true, grainMode: ['multiply'],
+      grainDepth: [0.3, 0.75], grainScale: [0.8, 2.5], grainEachTip: false, noise: false,
     },
   },
   {
     id: 'marker', name: 'Marker', hint: 'Alcohol marker: see-through, even colour that darkens where strokes overlap',
+    textures: ['paper', 'laid', 'coldpress'],
     genes: {
       tipForm: 'round', tipHardness: 0.92, tipRoughness: 0.05, roundness: 0.45, angle: 35, spacing: 0.03, size: 26,
       sizeControl: 'off', flow: 1, opacity: 0.6, blendMode: 'multiply', pooling: 0.6, bleed: 0.12,
@@ -113,6 +127,7 @@ export const MATERIALS: Material[] = [
   },
   {
     id: 'spray', name: 'Spray', hint: 'A soft, scattered build-up of fine dots',
+    textures: ['concrete', 'brick', 'plaster', 'asphalt', 'cardboard'],
     genes: {
       tipForm: 'grainy', tipHardness: 0.2, tipPorosity: 0.8, tipDetail: 6, spacing: 0.25, scatter: 1.2, bothAxes: true, count: 3,
       sizeJitter: 0.5, flow: 0.4, buildUp: true, sizeControl: 'off', flowControl: 'pressure',
@@ -124,6 +139,7 @@ export const MATERIALS: Material[] = [
   },
   {
     id: 'oil', name: 'Oil', hint: 'Thick, opaque paint that blends wet-into-wet with the colours under it',
+    textures: ['canvas', 'linen', 'burlap'],
     genes: {
       tipForm: 'bristly', tipHardness: 0.75, tipRoughness: 0.4, tipPorosity: 0.15, roundness: 0.6, spacing: 0.05, size: 34,
       angleControl: 'direction', grainOn: true, grainType: 'canvas', grainMode: 'multiply', grainDepth: 0.1, flow: 0.9, opacity: 1, wetness: 0.7,
@@ -154,6 +170,11 @@ const RENAMED: Record<string, { material: string; genes: Partial<Brush> }> = {
   bark: { material: 'texture', genes: { grainType: 'bark' } },
   stone: { material: 'texture', genes: { grainType: 'stone', tipForm: 'splotch', grainMode: 'multiply' } },
   crosshatch: { material: 'texture', genes: { grainType: 'crosshatch', tipForm: 'round', grainMode: 'height', grainScale: 0.8 } },
+}
+
+/** The material's own realistic textures, or undefined (Texture explores them all). */
+export function ownTextures(b: Brush): readonly string[] | undefined {
+  return typeof b.material === 'string' ? MATERIAL_BY_ID[b.material]?.textures : undefined
 }
 
 /** The starting brush of a material (anchored, so it lies inside its own signature). */

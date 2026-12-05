@@ -76,3 +76,9 @@ The user's rule after the watercolour lost its wet look: show wetness as soft cl
 
 ## 0025: Paper grain is dry too: Watercolour has none, Oil at most a faint weave
 The user added that grain also works against the wet look. Watercolour no longer has a paper grain or noise (its granulation does the paper's work, as soft clumps); Oil keeps at most a faint canvas weave (depth up to 0.15) and no noise. Gouache, when it explores wetness, still may have grain (backlog).
+
+## 0026: Watercolour gets real wash textures (a new "wash" group)
+The user wanted watercolour textures, not only simulated effects. Six smooth textures (flat wash, wet-in-wet, backrun, tide line, pigment clumps, salt burst) form a tenth texture group; they follow 0024 (no grit). Unlike blooms or bleed they are ordinary textures, so they export to Photoshop exactly. Watercolour uses them as its own textures. 70 textures in total.
+
+## 0027: Textures run from the tool's own (left) to others (right)
+The user's idea: the left cards always show the tool's original, realistic textures; to the right they get more creative and explore other textures and patterns. Each material lists its own textures (Texture has none and explores all). Realistic cards always use one of them (sometimes a different one); in-between cards lean to them in early rounds; fantasy cards mostly switch to other textures (real surfaces first, anything once rounds are hot). Placement puts a card with a foreign texture right of every card using the tool's own.

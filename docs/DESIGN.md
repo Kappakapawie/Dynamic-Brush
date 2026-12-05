@@ -54,7 +54,7 @@ the stroke's box with cached noise tiles, so live drawing stays as fast as plain
 Photoshop can't store them: export writes the closest settings (granulation → watercolour
 paper texture, bleed above 0.3 → wet edges) and the export panel lists what is preview only.
 Wet effects stay smooth (decisions 0024, 0025): soft clumps, halos and pooled rims; fine noise
-and paper grain are for dry media only, so Watercolour has no grain and Oil at most a faint
+and paper grain are for dry media only, so Watercolour has no paper grain (only its smooth wash textures) and Oil at most a faint
 canvas weave.
 
 ## Materials (spec 004)
@@ -77,14 +77,18 @@ free parts.
 kept, then a normal round around it (Back undoes it). Old saved brushes get the closest
 material when loaded.
 
-**Textures.** Texture is one material (no separate Bark/Stone/Crosshatch). There are 64
-procedural seamless 128 px textures in nine groups (`GRAIN_GROUPS`): paper, fabric,
+**Textures.** Texture is one material (no separate Bark/Stone/Crosshatch). There are 70
+procedural seamless 128 px textures in ten groups (`GRAIN_GROUPS`): paper, fabric,
 natural, mineral, pattern, built (brick, tiles, planks, tread plate, chain-link, asphalt),
-liquid (drips, bubbles, splatter, oil slick, raindrops, caustics), organic (skin, feathers,
+liquid (drips, bubbles, splatter, oil slick, raindrops, caustics), wash (flat wash, wet-in-wet,
+backrun, tide line, pigment clumps, salt burst: smooth watercolour pigment patterns), organic (skin, feathers,
 snakeskin, cells, lichen, fingerprint) and cosmic (stars, nebula, crystals, glitch, circuit
 board, runes). Realistic cards lean to real surfaces (paper, fabric, mineral, built, liquid,
 organic: `REAL_GRAINS`), fantasy cards to patterns, natural forms and cosmic
-(`FANCY_GRAINS`); the Texture material and wild rounds pick from all. `tools/material-sheet.ts` writes a test sheet to judge every material by eye.
+(`FANCY_GRAINS`); the Texture material and wild rounds pick from all. Each material lists its **own textures** (`textures`: papers for ink and pencil, walls for
+spray, canvas for oil, the wash group for watercolour...). Realistic (left) cards always use
+one of them; fantasy (right) cards mostly explore other textures; a card with a foreign texture
+is always placed right of the tool's own (decision 0027). `tools/material-sheet.ts` writes a test sheet to judge every material by eye.
 
 ## Evolution model
 

@@ -3,7 +3,7 @@ import { GRAIN_TYPES } from '../src/engine/brush'
 import { makeGrain } from '../src/engine/grain'
 
 const N = 128
-describe('textures (spec 004: 64 of them in 9 groups)', () => {
+describe('textures (spec 004: 70 of them in 10 groups)', () => {
   const tiles = GRAIN_TYPES.map((type) => ({ type, m: makeGrain({ type, seed: 7 }) }))
 
   it('every texture tiles seamlessly (the wrap seam is no bigger jump than one inside the tile)', () => {
@@ -48,5 +48,5 @@ describe('textures (spec 004: 64 of them in 9 groups)', () => {
       total += best
     }
     expect(total / GRAIN_TYPES.length).toBeLessThan(15)
-  })
+  }, 20000) // 70 textures x 6 builds: over vitest's default 5 s when other files share the CPU
 })
