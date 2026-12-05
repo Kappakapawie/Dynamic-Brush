@@ -235,12 +235,15 @@ locks). Below it:
 - **Steer**: one row of aspect chips replaces Keep and Work on. A click cycles a main part
   free → 🔒 keep → ✎ work on → free; Spread and Jitter (details inside Motion) cycle
   free → ✎ work on, so they can be worked on while Motion is kept.
-- **Push**: chips like Steer. Switch on as many as you like (an opposite, e.g. Smoother for
-  Rougher, switches its partner off); they stay on and every round pushes a bit further their
+- **Push**: chips like Steer. Switch on as many as you like (an opposite, e.g. Smoother edges for
+  Rougher edges, switches its partner off); they stay on and every round pushes a bit further their
   way. Several pushes add up into one combined push (`combineNudges`, `OPPOSITE_NUDGE`).
   **Tighter taper / Wider taper** set how the width answers pressure: a tight taper turns size
   to follow pressure and lowers the minimum size (a hairline at a light touch), a wide one raises
   it (the line stays full). A push may also set a choice (`sizeControl: 'pressure'`).
+  **Less broken** (opposite of More broken) mends a split-up stroke: second tip off, fewer holes,
+  smaller gaps, less size jitter. Names say what they change: Rougher/Smoother *edges*, More/Less
+  *scattered* (was Tighter), so a coherent stroke is Smoother edges + Less scattered + Less broken.
 - **Options**: Lively (in Explore and Fine-tune), Play all, Mouse pressure.
 - **Material** (at the very bottom): the current tool and Become… the others.
 - The ♥ "Seems special" chips appear under Steer; Step by step shows its steps and locks there.

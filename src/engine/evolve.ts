@@ -4,17 +4,18 @@ import { rng, type Rng } from './random'
 
 /** Word nudges: named directions in settings space. Only genes of the current step apply. */
 export const NUDGES: { id: string; label: string; deltas: Record<string, number | boolean | string> }[] = [
-  { id: 'rougher', label: 'Rougher', deltas: { tipRoughness: 0.25, tipPorosity: 0.15, grainDepth: 0.2, grainContrast: 0.2, dualScatter: 0.3, angleJitter: 0.15, roundJitter: 0.15 } },
-  { id: 'smoother', label: 'Smoother', deltas: { tipRoughness: -0.25, tipPorosity: -0.15, grainDepth: -0.2, grainContrast: -0.2, dualScatter: -0.3, angleJitter: -0.15, roundJitter: -0.15 } },
+  { id: 'rougher', label: 'Rougher edges', deltas: { tipRoughness: 0.25, tipPorosity: 0.15, grainDepth: 0.2, grainContrast: 0.2, dualScatter: 0.3, angleJitter: 0.15, roundJitter: 0.15 } },
+  { id: 'smoother', label: 'Smoother edges', deltas: { tipRoughness: -0.25, tipPorosity: -0.15, grainDepth: -0.2, grainContrast: -0.2, dualScatter: -0.3, angleJitter: -0.15, roundJitter: -0.15 } },
   { id: 'softer', label: 'Softer', deltas: { tipHardness: -0.25, grainBrightness: 0.15, flow: -0.15, opacity: -0.1, minDiameter: 0.1 } },
   { id: 'harder', label: 'Crisper', deltas: { tipHardness: 0.25, grainBrightness: -0.1, flow: 0.15, opacity: 0.1 } },
   { id: 'wetter', label: 'Wetter', deltas: { wetEdges: true, flow: -0.2, tipHardness: -0.15, spacing: -0.04, grainDepth: -0.15, wetness: 0.25 } },
   { id: 'drier', label: 'Drier', deltas: { wetEdges: false, flow: 0.1, tipPorosity: 0.2, grainDepth: 0.25, spacing: 0.05, wetness: -0.25 } },
   { id: 'broken', label: 'More broken', deltas: { tipPorosity: 0.25, dualOn: true, dualScatter: 0.4, spacing: 0.1, sizeJitter: 0.15, grainDepth: 0.2 } },
+  { id: 'whole', label: 'Less broken', deltas: { tipPorosity: -0.25, dualOn: false, dualScatter: -0.4, spacing: -0.1, sizeJitter: -0.15 } },
   { id: 'finer', label: 'Finer grain', deltas: { grainScale: -0.35, tipDetail: 1.2, dualSize: -0.2 } },
   { id: 'coarser', label: 'Coarser grain', deltas: { grainScale: 0.35, tipDetail: -1.2, dualSize: 0.2 } },
   { id: 'scattered', label: 'More scattered', deltas: { scatter: 0.5, count: 1, countJitter: 0.2, sizeJitter: 0.15 } },
-  { id: 'tighter', label: 'Tighter', deltas: { scatter: -0.5, count: -1, sizeJitter: -0.15, angleJitter: -0.15 } },
+  { id: 'tighter', label: 'Less scattered', deltas: { scatter: -0.5, count: -1, sizeJitter: -0.15, angleJitter: -0.15 } },
   // how the width answers pressure: a tight taper (hairline at a light touch) or a wide one (stays full)
   { id: 'taper', label: 'Tighter taper', deltas: { sizeControl: 'pressure', minDiameter: -0.5 } },
   { id: 'wide', label: 'Wider taper', deltas: { minDiameter: 0.5 } },
@@ -24,7 +25,7 @@ export const NUDGES: { id: string; label: string; deltas: Record<string, number 
 
 /** Pairs that pull opposite ways: choosing one switches the other off. */
 export const OPPOSITE_NUDGE: Record<string, string> = Object.fromEntries(
-  [['rougher', 'smoother'], ['softer', 'harder'], ['wetter', 'drier'], ['finer', 'coarser'], ['scattered', 'tighter'], ['taper', 'wide'], ['livelier', 'calmer']]
+  [['rougher', 'smoother'], ['softer', 'harder'], ['wetter', 'drier'], ['finer', 'coarser'], ['scattered', 'tighter'], ['broken', 'whole'], ['taper', 'wide'], ['livelier', 'calmer']]
     .flatMap(([a, b]) => [[a, b], [b, a]]),
 )
 

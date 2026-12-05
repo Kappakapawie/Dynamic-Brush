@@ -2,17 +2,18 @@
 
 /** Nudge chips: what each push changes. */
 export const NUDGE_HINTS: Record<string, string> = {
-  rougher: 'Rougher: ragged tip edge, more holes, deeper texture, more jitter',
-  smoother: 'Smoother: cleaner tip edge, fewer holes, softer texture, less jitter',
+  rougher: 'Rougher edges: ragged tip edge, more holes, deeper texture, more jitter',
+  smoother: 'Smoother edges: cleaner tip edge, fewer holes, softer texture, less jitter',
   softer: 'Softer: soft tip edge, lighter texture, less flow and opacity',
   harder: 'Crisper: hard tip edge, darker texture, more flow and opacity',
   wetter: 'Wetter: wetter paint that blends more with the colours under it (where the tool allows), wet edges on, less flow, softer tip',
   drier: 'Drier: paint that blends less and covers more, wet edges off, more holes in the tip, deeper texture',
   broken: 'More broken: holes, a scattered second tip and gaps between dabs',
+  whole: 'Less broken: one solid stroke: the second tip off, fewer holes, smaller gaps between dabs, less size jitter',
   finer: 'Finer grain: smaller texture and finer edge detail',
   coarser: 'Coarser grain: bigger texture and coarser edge detail',
   scattered: 'More scattered: dabs spread away from the line, more of them, more size jitter',
-  tighter: 'Tighter: dabs stay on the line, fewer of them, less jitter',
+  tighter: 'Less scattered: dabs stay on the line, fewer of them, less jitter',
   taper: 'Tighter taper: the line gets thin at a light touch and swells when you press (size follows pressure, a low minimum size)',
   wide: 'Wider taper: the line stays nearly full width at a light touch (a high minimum size)',
   livelier: 'More colour life: small hue, saturation and brightness shifts along the stroke',

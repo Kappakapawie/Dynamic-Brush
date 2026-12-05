@@ -266,6 +266,17 @@ describe('♥ find what is special', () => {
 })
 
 describe('nudges', () => {
+  it('Less broken mends a broken stroke: no second tip, smaller gaps and holes (opposite of More broken)', () => {
+    const base = { ...materialBrush('charcoal'), dualOn: true, dualScatter: 1, spacing: 0.5, tipPorosity: 0.6, sizeJitter: 0.5 }
+    const kids = breed([base], { step: ['tip', 'breakup', 'stroke'], fine: true, nudge: 'whole', locks: new Set() }, 5).slice(1)
+    const avg = (id: string) => kids.reduce((a, k) => a + (k[id] as number), 0) / kids.length
+    for (const k of kids) expect(k.dualOn).toBe(false)
+    expect(avg('spacing')).toBeLessThan(0.5)
+    expect(avg('tipPorosity')).toBeLessThan(0.6)
+    expect(avg('sizeJitter')).toBeLessThan(0.5)
+    expect(OPPOSITE_NUDGE.whole).toBe('broken')
+  })
+
   it('Tighter taper thins the line at light pressure; Wider taper keeps it full (an opposite pair)', () => {
     const base = { ...materialBrush('charcoal'), sizeControl: 'off', minDiameter: 0.5 }
     const avg = (id: string) => { const kids = breed([base], { step: ['stroke', 'motion'], fine: true, nudge: id, locks: new Set() }, 3).slice(1); return { min: kids.reduce((a, k) => a + (k.minDiameter as number), 0) / kids.length, kids } }

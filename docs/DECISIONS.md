@@ -97,3 +97,6 @@ Photoshop holds one texture per brush, but ours are generated or scanned tiles, 
 
 ## 0032: Tighter / Wider taper is a Push pair
 The user wanted a specific way to make the tip's width answer pressure tighter or wider. Chosen with the user: stroke width (not roundness), as a Push pair like Softer/Crisper. Tighter taper sets size to follow pressure and lowers the minimum size; Wider taper raises it. Pushes can now set a choice setting, not only numbers and switches.
+
+## 0033: A Less broken push, and push names that say what they change
+The user asked how to make a stroke more coherent (less jagged, less split up, less varied) and wanted it clearer in the names. Nothing switched the second tip off again, so Less broken joins More broken as its opposite. Rougher/Smoother became Rougher edges/Smoother edges and Tighter became Less scattered (it was easy to confuse with Tighter taper).

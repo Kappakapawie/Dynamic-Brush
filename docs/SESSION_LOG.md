@@ -5,7 +5,8 @@ Newest at the top. Each entry: date, done, next, blockers, spec status.
 ## 2026-12-05 (taper push)
 
 - **Done:** Push pair Tighter taper / Wider taper (decision 0032): how much the line thins at a
-  light touch. 120 unit tests, e2e passes.
+  light touch. Then a Less broken push and clearer push names (decision 0033): Smoother edges,
+  Less scattered. 121 unit tests, e2e passes.
 - **Next:** The user tries the taper pushes and judges the scans and mixes.
 - **Blockers:** None.
 - **Spec status:** 008 done.
