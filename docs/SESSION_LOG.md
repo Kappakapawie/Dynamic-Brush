@@ -25,6 +25,8 @@ Newest at the top. Each entry: date, done, next, blockers, spec status.
   own; textures now run from the tool's own on the left to others on the right (decision
   0027, the user's idea). The texture-speed test got a 20 s time limit (70 textures built six
   times passed vitest's 5 s default). 104 unit tests, e2e passes.
+- **Then:** side panel: a head menu of tabs (Explore · Fine-tune · Step by step) at the top,
+  Lively stays a switch, Material moved to the very bottom (decision 0028).
 
 ## 2026-12-04 (spec 005: wet mixing)
 
