@@ -58,3 +58,10 @@
 - Status: active. Progress (2026-12-05): spec 006 built (Marker, watercolour granulation,
   blooms, bleed). Left: the user judges the look; next bestseller media from the backlog.
   Spec 007 built: the left column is always true to the tool (grades, decision 0029).
+
+## M6: Texture mixing
+- Goals: G1, G2, G3
+- Done when: Explore breeds brushes whose texture is a merge of two textures (multiply,
+  overlay, big + small, inside, morph), baked into one pattern so Photoshop gets it exactly;
+  the left column only mixes the tool's own textures. Spec: `docs/specs/008-texture-mixing.md`.
+- Status: planned (spec 008 waiting for approval).
