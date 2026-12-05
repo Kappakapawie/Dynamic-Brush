@@ -57,7 +57,12 @@ export function describe(b: Brush): string {
   if (b.grainOn) parts.push(`${GRAIN_NAMES[b.grainType as string] ?? 'textured'} texture`)
   const traits: string[] = []
   const wet = (b.wetness as number) || 0
+  if (b.material === 'marker') traits.push('marker')
   if (wet >= 0.15) traits.push(wet >= 0.85 ? 'very wet' : wet >= 0.5 ? 'wet paint' : 'firm paint')
+  if (((b.granulation as number) || 0) >= 0.25) traits.push('granulating')
+  if (((b.blooms as number) || 0) >= 0.2) traits.push('blooms')
+  if (((b.bleed as number) || 0) >= 0.3) traits.push('bleeding edges')
+  if (((b.pooling as number) || 0) >= 0.3) traits.push('ink pools at the ends')
   if (b.dualOn) traits.push('broken edges')
   if ((b.scatter as number) > 0.5 || (b.count as number) > 2) traits.push('scattered')
   if ((b.spacing as number) > 0.6) traits.push('dotted')
@@ -206,6 +211,11 @@ export const GENES: Gene[] = [
   bool('wetEdges', 'flow', 'Wet edges', false), // ps: Wtdg
   choice('blendMode', 'flow', 'Blend mode', BLEND_MODES, 'normal'),
   num('wetness', 'flow', 'Wetness', 0, 1, 0), // spec 005: 0 dry (paints over) .. 1 very wet (blends into the paint under it); ps: Mixer Brush
+  // spec 006: real-media effects (preview only in Photoshop, except the closest settings on export)
+  num('granulation', 'grain', 'Granulation', 0, 1, 0), // pigment settles into the dips of the paper
+  num('blooms', 'flow', 'Blooms', 0, 1, 0), // cauliflower blooms: pale spots with dark rims inside the wash
+  num('bleed', 'flow', 'Bleed', 0, 1, 0), // edges feather out unevenly into the paper, darker at the rim
+  num('pooling', 'flow', 'Ink pooling', 0, 1, 0), // ink pools darker where the nib starts and stops
 ]
 
 export const GENE_BY_ID: Record<string, Gene> = Object.fromEntries(GENES.map((g) => [g.id, g]))

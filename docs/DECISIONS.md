@@ -67,3 +67,6 @@ On dark palettes several cards were dark on dark, although the palettes' brush c
 
 ## 0022: Wet mixing on one wetness scale; Oil; Mixer Brush export
 The user wants strokes to mix like oil paint. After trying a demo they chose one wetness scale: very wet blends easily with the colours under it, dry just paints over; nothing animates or drips after the stroke. Oil is a new material (wetness 0.35-1); Gouache may explore up to 0.5 and Watercolour up to 0.8; the other materials stay dry. Wet brushes export as Photoshop Mixer Brushes: the user's own preset showed the Mixer settings live in the .abr's tool options (class `MixB`), so no tool preset (.tpl) is needed, and we write the same keys in the same order.
+
+## 0023: Marker material and real watercolour effects (from the bestsellers)
+The two best-selling Procreate packs on Creative Market are a realistic watercolour set and a realistic alcohol marker set. Markers are a new material (transparent even colour, multiply so overlaps darken, constant nib, ink pooling, slight bleed); Watercolour gains granulation, blooms and bleed. These four are preview effects that Photoshop brushes can't store: export uses the closest Photoshop settings and the export panel names what is preview only, decided with the user. Every other material keeps them at 0.

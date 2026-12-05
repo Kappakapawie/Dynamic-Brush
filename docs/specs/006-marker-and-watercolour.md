@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Blocked by: None
 
 # 006: Alcohol markers and a richer watercolour
@@ -82,3 +82,10 @@ watercolour. We have no marker at all.
 - Watercolour paper backgrounds and stamp brushes (AquaReal ships both; backlog).
 - A colourless blender marker (that is wet mixing territory; later on the wetness scale).
 - Procreate export of these effects (M3).
+
+## Comments
+
+- 2026-12-05, built: approved as written. Tickets 01-04 done; `tests/media.test.ts` covers the
+  testing decisions, the e2e checks Marker on the start screen and the Watercolour/Marker
+  labels. Bled pixels take the stroke's average colour (a per-pixel colour blur was 4x the
+  cost on the big canvas); live drawing with all effects is as fast as plain watercolour.

@@ -12,7 +12,34 @@ export function grainPattern(b: Brush): Bitmap {
   return bitmap(makeGrain(grainRecipe(b)))
 }
 
-export function abrEntry(name: string, brush: Brush): AbrEntry {
+/**
+ * The closest Photoshop brush (spec 006): Photoshop can't store granulation, blooms, bleed or
+ * ink pooling. Granulation becomes the watercolour paper texture, strong bleeding turns on wet
+ * edges; blooms and pooling are dropped (see `previewOnly`).
+ */
+export function forPhotoshop(b: Brush): Brush {
+  const out = { ...b }
+  const gran = (b.granulation as number) || 0
+  if (gran > 0) {
+    if (!b.grainOn) Object.assign(out, { grainOn: true, grainType: 'watercolour', grainMode: 'multiply', grainDepth: 0 })
+    out.grainDepth = Math.max(out.grainDepth as number, 0.3 + 0.6 * gran)
+  }
+  if (((b.bleed as number) || 0) > 0.3) out.wetEdges = true
+  return out
+}
+
+/** The effects the card shows that the exported Photoshop brush can only approximate or can't do. */
+export function previewOnly(b: Brush): string[] {
+  const out: string[] = []
+  if (((b.granulation as number) || 0) > 0) out.push('granulation (exported as paper texture)')
+  if (((b.blooms as number) || 0) > 0) out.push('blooms')
+  if (((b.bleed as number) || 0) > 0) out.push(((b.bleed as number) > 0.3 ? 'bleeding edges (exported as wet edges)' : 'bleeding edges'))
+  if (((b.pooling as number) || 0) > 0) out.push('ink pooling at the ends')
+  return out
+}
+
+export function abrEntry(name: string, b: Brush): AbrEntry {
+  const brush = forPhotoshop(b)
   return {
     name,
     brush,

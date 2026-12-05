@@ -1,7 +1,7 @@
 <script lang="ts">
   import { writeAbr } from '../engine/abr'
   import { type Brush, on } from '../engine/brush'
-  import { abrEntry } from '../engine/export'
+  import { abrEntry, previewOnly } from '../engine/export'
   import { grainRecipe, makeGrain } from '../engine/grain'
   import { croppedTip, tipRecipe } from '../engine/tip'
   import { download, maskToPng, slug } from './util'
@@ -10,6 +10,7 @@
   let name = $state('My Dynamic Brush')
 
   let status = $state('')
+  const onlyHere = $derived(previewOnly(brush))
 
   async function save(file: string, data: Blob | Promise<Blob>) {
     status = ''
@@ -44,6 +45,11 @@
       everything you bred: tip, grain (as a pattern inside the file), break-up, stroke, motion, colour, opacity, flow
       and blend mode.
     </p>
+    {#if onlyHere.length}
+      <p class="note" title="Photoshop brushes can't store these real-media effects; the brush gets the closest Photoshop settings">
+        <strong>Preview only:</strong> {onlyHere.join(', ')}. Photoshop gets the closest settings it has.
+      </p>
+    {/if}
     <p class="note colours" title="Photoshop brushes don't store a colour: they paint with your foreground colour">
       <strong>Colours:</strong> in Photoshop, set the foreground to <span class="sw" style:background={fg}></span> <code>{fg}</code>
       and the background to <span class="sw" style:background={bg}></span> <code>{bg}</code> (colour mixing uses both).

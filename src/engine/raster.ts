@@ -195,6 +195,13 @@ export class StrokeBuffer {
   private dirt: [number, number, number] | null = null
   private first: RGB | null = null
   private lastDab: Dab | null = null
+  // real-media effects (spec 006): where the nib started and is now, and the blooms placed so far
+  private media: { gran: number; blooms: number; bleed: number; pool: number } | null
+  private startDab: Dab | null = null
+  private endDab: Dab | null = null
+  private prevDab: Dab | null = null
+  private bloomList: { x: number; y: number; r: number; p1: number; p2: number }[] = []
+  private colSum = [0, 0, 0, 0] // the stroke's average colour, for the paper the paint bleeds into
 
   constructor(W: number, H: number, private b: Brush, private ctx: RenderContext) {
     this.W = W
@@ -211,6 +218,8 @@ export class StrokeBuffer {
     this.adj = grainAdjust(b)
     if (on(b, 'dualOn')) this.dualBuf = new Float32Array(W * H)
     this.wet = (n(b, 'wetness') || 0) > 0 && ctx.under ? n(b, 'wetness') : 0
+    const m = { gran: n(b, 'granulation') || 0, blooms: n(b, 'blooms') || 0, bleed: n(b, 'bleed') || 0, pool: n(b, 'pooling') || 0 }
+    this.media = m.gran > 0 || m.blooms > 0 || m.bleed > 0 || m.pool > 0 ? m : null
   }
 
   /** What the canvas shows now at a pixel: the paint under the stroke with this stroke on top (normal blend). */
@@ -261,6 +270,7 @@ export class StrokeBuffer {
     for (const dab of dabs) {
       this.count++
       this.sizeSum += dab.d
+      if (this.media) this.track(dab)
       const strength = dab.flow * dab.opacity
       if (strength <= 0) continue
       let col = dabColour(dab, this.ctx.fg, this.ctx.bg, purity)
@@ -293,6 +303,7 @@ export class StrokeBuffer {
         melt = 0.35 * clamp01((wet - 0.5) / 0.5)
         this.lastDab = dab
       }
+      if (this.media) { const cs = this.colSum; cs[0] += col[0] * strength; cs[1] += col[1] * strength; cs[2] += col[2] * strength; cs[3] += strength }
       const soft = 1 - 0.6 * wet // wet paint: softer edges, bristle marks melt away
       const seen = [0, 0, 0, 0]
       const cos = Math.cos(dab.angle), sin = Math.sin(dab.angle)
@@ -360,6 +371,115 @@ export class StrokeBuffer {
     }
   }
 
+  /** Remember the nib's path for the media effects; a bloom may start at this dab (seeded by where it is). */
+  private track(dab: Dab) {
+    if (!this.startDab) this.startDab = dab
+    this.endDab = dab
+    const m = this.media!
+    const prev = this.prevDab
+    this.prevDab = dab
+    if (m.blooms <= 0 || !prev) return
+    const dist = Math.hypot(dab.x - prev.x, dab.y - prev.y)
+    // about one bloom per 3 brush widths at full strength; the hash makes the same stroke bloom the same way
+    const h = hash01(Math.round(dab.x * 7.3) * 131 + Math.round(dab.y * 5.1) * 17 + this.count * 3)
+    if (h >= (m.blooms * dist) / (2 * dab.d)) return
+    const h2 = hash01(this.count * 7.7 + dab.x), h3 = hash01(this.count * 3.1 + dab.y)
+    const off = dab.d * 0.25
+    this.bloomList.push({
+      x: dab.x + (h2 - 0.5) * off, y: dab.y + (h3 - 0.5) * off,
+      r: dab.d * (0.3 + 0.3 * h2) * (0.6 + 0.6 * m.blooms), p1: h3 * 6.28, p2: h2 * 6.28,
+    })
+  }
+
+  /** How far bleeding reaches past the painted stroke, in px. */
+  private bleedReach(): number {
+    const m = this.media
+    if (!m || m.bleed <= 0 || this.count === 0) return 0
+    return Math.max(1, Math.round((this.sizeSum / this.count) * (0.08 + 0.32 * m.bleed)))
+  }
+
+  /**
+   * The real-media effects on the finished stroke's coverage (spec 006): bleed (edges feather
+   * out unevenly, darker rim), granulation (pigment settles into the paper's dips, more where the
+   * wash is thin), blooms (pale cauliflower spots with dark rims) and ink pooling where the nib
+   * started and is now. Changes `A` in place and returns a density factor for the final alpha.
+   */
+  private mediaPass(A: Float32Array, bb: [number, number, number, number]): MediaFx {
+    const m = this.media!
+    const { W, H, C } = this
+    let [x0, y0, x1, y1] = bb
+    if (m.bleed > 0) {
+      const r = this.bleedReach()
+      x0 = Math.max(0, x0 - r); y0 = Math.max(0, y0 - r); x1 = Math.min(W - 1, x1 + r); y1 = Math.min(H - 1, y1 + r)
+    }
+    // everything works on buffers the size of the stroke's box, not the canvas
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1
+    const dens = new Float32Array(bw * bh).fill(1)
+    let col: MediaFx['col'] = null
+    if (m.bleed > 0) {
+      const r = this.bleedReach()
+      const box: Box = [x0, y0, x1, y1]
+      const Ab = blurBox(A, W, 1, 0, box, r)
+      const cs = this.colSum, k = cs[3] > 0 ? 1 / cs[3] : 0
+      col = [cs[0] * k, cs[1] * k, cs[2] * k]
+      const reach = 0.5 + 0.5 * m.bleed
+      const nominal = n(this.b, 'size') * this.ctx.scale // stable during the stroke, so the tiles are reused
+      const n1 = noiseTile(nominal * 0.35, 1), n2 = noiseTile(Math.max(1.5, nominal * 0.1), 2)
+      for (let py = y0; py <= y1; py++)
+        for (let px = x0; px <= x1; px++) {
+          const i = py * W + px, l = (py - y0) * bw + (px - x0)
+          const a = A[i], ab = Ab[l]
+          if (a <= 0 && ab <= 0) continue
+          // the rim: pigment gathers where the paint meets the dry paper
+          if (a > ab) dens[l] *= 1 + m.bleed * 2 * (a - ab)
+          // feathering out, unevenly: the paper takes the water in some places more than others
+          const ti = (py & TILE_MASK) * TILE + (px & TILE_MASK)
+          const nz = n1[ti] * 0.7 + n2[ti] * 0.3
+          const feather = clamp01(ab * (0.5 + 1.3 * nz) * 1.2) * reach
+          if (feather > a) A[i] = feather
+        }
+    }
+    if (m.gran > 0) {
+      const cell = 3 * this.ctx.scale
+      const n1 = noiseTile(cell, 3), n2 = noiseTile(cell * 2.6, 4), g = grit()
+      for (let py = y0; py <= y1; py++)
+        for (let px = x0; px <= x1; px++) {
+          const a = A[py * W + px]
+          if (a <= 0) continue
+          const ti = (py & TILE_MASK) * TILE + (px & TILE_MASK)
+          const dip = 0.5 - (n1[ti] * 0.5 + n2[ti] * 0.3 + g[ti] * 0.2) // > 0 in the dips, where pigment settles
+          dens[(py - y0) * bw + (px - x0)] *= Math.max(0, 1 + m.gran * 2.8 * dip * (1.2 - 0.6 * a))
+        }
+    }
+    for (const bl of this.bloomList) {
+      const R = bl.r, ext = R * 1.2
+      for (let py = Math.max(y0, Math.floor(bl.y - ext)); py <= Math.min(y1, Math.ceil(bl.y + ext)); py++)
+        for (let px = Math.max(x0, Math.floor(bl.x - ext)); px <= Math.min(x1, Math.ceil(bl.x + ext)); px++) {
+          if (A[py * W + px] <= 0) continue
+          const dx = px + 0.5 - bl.x, dy = py + 0.5 - bl.y
+          const th = Math.atan2(dy, dx)
+          const t = Math.hypot(dx, dy) / (R * (1 + 0.22 * Math.sin(5 * th + bl.p1) + 0.12 * Math.sin(9 * th + bl.p2)))
+          if (t > 1.15) continue
+          const pale = 1 - 0.75 * m.blooms * clamp01((0.95 - t) / 0.25)
+          const rim = 1 + 1.5 * m.blooms * Math.exp(-(((t - 0.95) / 0.13) ** 2))
+          dens[(py - y0) * bw + (px - x0)] *= pale * rim
+        }
+    }
+    if (m.pool > 0 && this.startDab) {
+      const ends = this.endDab && this.endDab !== this.startDab ? [this.startDab, this.endDab] : [this.startDab]
+      for (const d of ends) {
+        const R = d.d * 0.55
+        for (let py = Math.max(y0, Math.floor(d.y - R)); py <= Math.min(y1, Math.ceil(d.y + R)); py++)
+          for (let px = Math.max(x0, Math.floor(d.x - R)); px <= Math.min(x1, Math.ceil(d.x + R)); px++) {
+            if (A[py * W + px] <= 0) continue
+            const t = Math.hypot(px + 0.5 - d.x, py + 0.5 - d.y) / R
+            if (t < 1) dens[(py - y0) * bw + (px - x0)] *= 1 + m.pool * 0.9 * (1 - t * t)
+          }
+      }
+    }
+    return { dens, col, bounds: [x0, y0, x1, y1], bw }
+  }
+
   /** Bounding box of painted pixels so far, or null. */
   bounds(): [number, number, number, number] | null {
     return this.bx1 < this.bx0 ? null : [this.bx0, this.by0, this.bx1, this.by1]
@@ -372,7 +492,7 @@ export class StrokeBuffer {
   compositeOnto(target: Canvas, base?: Canvas) {
     const bb = this.bounds()
     if (!bb) return
-    const [bx0, by0, bx1, by1] = bb
+    let [bx0, by0, bx1, by1] = bb
     const { W, b } = this
     const A = this.A.slice()
     const C = this.C
@@ -405,6 +525,8 @@ export class StrokeBuffer {
     const opacity = n(b, 'opacity')
     const buildUp = on(b, 'buildUp')
     const mode = s(b, 'blendMode')
+    const fx = this.media ? this.mediaPass(A, bb) : null
+    if (fx) [bx0, by0, bx1, by1] = fx.bounds
     for (let py = by0; py <= by1; py++)
       for (let px = bx0; px <= bx1; px++) {
         const i = py * W + px
@@ -412,15 +534,99 @@ export class StrokeBuffer {
         if (base) { target.rgb[j] = base.rgb[j]; target.rgb[j + 1] = base.rgb[j + 1]; target.rgb[j + 2] = base.rgb[j + 2] }
         const a0 = A[i]
         if (a0 <= 0.001) continue
-        const alpha = (buildUp ? 1 - (1 - a0) ** 1.6 : a0) * opacity
+        let alpha = (buildUp ? 1 - (1 - a0) ** 1.6 : a0) * opacity
+        const l = fx ? (py - by0) * fx.bw + (px - bx0) : 0
+        if (fx) alpha = clamp01(alpha * fx.dens[l])
         const raw = this.A[i]
+        // bled pixels lie outside the painted stroke: they take the colour of the paint next to them
+        const bc = fx?.col && raw < 0.05 ? fx.col : null
         for (let ch = 0; ch < 3; ch++) {
-          const colc = raw > 0 ? C[j + ch] / raw : 0
+          const colc = bc ? bc[ch] : raw > 0 ? C[j + ch] / raw : 0
           const bs = target.rgb[j + ch]
           target.rgb[j + ch] = bs * (1 - alpha) + blend(mode, bs, colc) * alpha
         }
       }
   }
+}
+
+type Box = [number, number, number, number]
+export interface MediaFx {
+  /** Density factor applied to the final alpha, per pixel of `bounds` (row width `bw`). */
+  dens: Float32Array
+  /** The colour of bled pixels (the stroke's average colour), when bleeding. */
+  col: RGB | null
+  bounds: Box
+  bw: number
+}
+
+/**
+ * Box blur of one channel of `src` (row width W, `stride` values per pixel, channel `off`)
+ * inside `box`, treating everything outside the box as 0. Returns a buffer the size of the box.
+ */
+function blurBox(src: Float32Array, W: number, stride: number, off: number, box: Box, r: number): Float32Array {
+  const [x0, y0, x1, y1] = box
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1, k = 1 / (2 * r + 1)
+  const tmp = new Float32Array(bw * bh), out = new Float32Array(bw * bh)
+  for (let y = 0; y < bh; y++) {
+    const row = (y + y0) * W
+    let acc = 0
+    for (let x = 0; x < Math.min(r, bw); x++) acc += src[(row + x0 + x) * stride + off]
+    for (let x = 0; x < bw; x++) {
+      if (x + r < bw) acc += src[(row + x0 + x + r) * stride + off]
+      if (x - r - 1 >= 0) acc -= src[(row + x0 + x - r - 1) * stride + off]
+      tmp[y * bw + x] = acc * k
+    }
+  }
+  for (let x = 0; x < bw; x++) {
+    let acc = 0
+    for (let y = 0; y < Math.min(r, bh); y++) acc += tmp[y * bw + x]
+    for (let y = 0; y < bh; y++) {
+      if (y + r < bh) acc += tmp[(y + r) * bw + x]
+      if (y - r - 1 >= 0) acc -= tmp[(y - r - 1) * bw + x]
+      out[y * bw + x] = acc * k
+    }
+  }
+  return out
+}
+
+/** Deterministic 0..1 hash. */
+function hash01(x: number): number {
+  const v = Math.sin(x * 12.9898 + 78.233) * 43758.5453
+  return v - Math.floor(v)
+}
+
+/** Seamless value-noise tiles (512 px), cached per cell size (rounded to a few steps per octave). */
+const TILE = 512, TILE_MASK = TILE - 1
+const tiles = new Map<string, Float32Array>()
+function noiseTile(cell: number, seed: number): Float32Array {
+  // a whole number of lattice cells per tile keeps it seamless
+  const p = Math.max(1, Math.round(2 ** (Math.round(Math.log2(TILE / Math.max(1, cell)) * 3) / 3)))
+  const key = `${p}:${seed}`
+  let t = tiles.get(key)
+  if (t) return t
+  if (tiles.size > 32) tiles.clear()
+  const lat = new Float32Array(p * p)
+  for (let k = 0; k < p * p; k++) lat[k] = hash01(k * 157.31 + seed * 311.7)
+  t = new Float32Array(TILE * TILE)
+  const sm = new Float32Array(TILE), ix = new Int32Array(TILE)
+  for (let x = 0; x < TILE; x++) { const g = (x / TILE) * p; ix[x] = Math.floor(g); const f = g - ix[x]; sm[x] = f * f * (3 - 2 * f) }
+  for (let y = 0; y < TILE; y++) {
+    const y0 = ix[y] % p, y1 = (ix[y] + 1) % p, fy = sm[y]
+    for (let x = 0; x < TILE; x++) {
+      const x0 = ix[x] % p, x1 = (ix[x] + 1) % p, fx = sm[x]
+      const a = lat[y0 * p + x0], b = lat[y0 * p + x1], c = lat[y1 * p + x0], d = lat[y1 * p + x1]
+      t[y * TILE + x] = (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy
+    }
+  }
+  tiles.set(key, t)
+  return t
+}
+
+/** A little per-pixel grit, as a seamless tile. */
+let gritTile: Float32Array | null = null
+function grit(): Float32Array {
+  if (!gritTile) { gritTile = new Float32Array(TILE * TILE); for (let k = 0; k < TILE * TILE; k++) gritTile[k] = hash01((k & TILE_MASK) * 1.31 + (k >> 9) * 7.77) }
+  return gritTile
 }
 
 /** Render dabs as one finished stroke onto the canvas. */

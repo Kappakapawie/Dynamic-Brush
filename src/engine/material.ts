@@ -88,9 +88,25 @@ export const MATERIALS: Material[] = [
     genes: {
       tipForm: 'splotch', tipHardness: 0.25, tipRoughness: 0.4, spacing: 0.06, flow: 0.35, wetEdges: true, size: 40,
       grainOn: true, grainType: 'watercolour', grainMode: 'multiply', grainDepth: 0.5, colorOn: true, fgbgJitter: 0.3, colorPerTip: false,
+      granulation: 0.55, blooms: 0.4, bleed: 0.5,
     },
     signature: {
       tipForm: ['splotch'], tipHardness: [0, 0.4], flow: [0.2, 0.45], opacity: [0.3, 0.85], wetEdges: true, scatter: [0, 0.15], dualOn: false, wetness: [0, 0.8],
+      granulation: [0.2, 1], blooms: [0, 0.8], bleed: [0.2, 1],
+    },
+  },
+  {
+    id: 'marker', name: 'Marker', hint: 'Alcohol marker: see-through, even colour that darkens where strokes overlap',
+    genes: {
+      tipForm: 'round', tipHardness: 0.92, tipRoughness: 0.05, roundness: 0.45, angle: 35, spacing: 0.03, size: 26,
+      sizeControl: 'off', flow: 1, opacity: 0.6, blendMode: 'multiply', pooling: 0.6, bleed: 0.12,
+    },
+    signature: {
+      tipForm: ['round'], tipHardness: [0.8, 1], tipRoughness: [0, 0.15], tipPorosity: [0, 0.05], roundness: [0.25, 1],
+      angleControl: ['off'], angleJitter: [0, 0.05], sizeControl: ['off'], sizeJitter: [0, 0.05], opacityControl: ['off'], flowControl: ['off'],
+      flow: [0.9, 1], opacity: [0.45, 0.8], blendMode: ['multiply', 'screen'], buildUp: false, opacityJitter: [0, 0], flowJitter: [0, 0],
+      scatter: [0, 0], count: [1, 1], spacing: [0.02, 0.06], dualOn: false, colorOn: false, wetEdges: false, wetness: [0, 0],
+      pooling: [0.3, 1], bleed: [0, 0.3], grainDepth: [0, 0.25],
     },
   },
   {
@@ -123,6 +139,10 @@ export const MATERIALS: Material[] = [
     signature: { grainOn: true, grainDepth: [0.6, 1], wetness: [0, 0] },
   },
 ]
+
+/** The real-media effects (spec 006): materials that don't explore them keep them at 0. */
+export const MEDIA_GENES = ['granulation', 'blooms', 'bleed', 'pooling'] as const
+for (const m of MATERIALS) for (const id of MEDIA_GENES) m.signature[id] ??= [0, 0]
 
 export const MATERIAL_BY_ID: Record<string, Material> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]))
 

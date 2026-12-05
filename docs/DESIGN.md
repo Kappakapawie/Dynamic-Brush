@@ -43,12 +43,25 @@ Brush** presets (tool options `MixB` in the .abr, keys and order learned from th
 preset): wetness maps to Wet/Load/Mix along Photoshop's named combinations (Dry 0/50/0,
 Moist 10/50/50, Wet 50/50/50, Very Wet 100/50/100), with load-after-stroke and clean on.
 
+**Real-media effects (spec 006).** Four settings, all 0 by default (0 renders exactly as
+before), applied to the finished stroke in `StrokeBuffer.mediaPass`: **granulation** (Grain:
+pigment settles into the dips of a seamless paper-noise tile, more where the wash is thin),
+**blooms** (Flow: pale cauliflower spots with dark rims, seeded by where the dabs fall so a
+stroke always blooms the same way), **bleed** (Flow: the coverage feathers out unevenly past
+the stroke in the stroke's average colour, pigment gathers at the rim) and **ink pooling**
+(Flow: darker where the nib started and where it is now). They work on buffers the size of
+the stroke's box with cached noise tiles, so live drawing stays as fast as plain watercolour.
+Photoshop can't store them: export writes the closest settings (granulation → watercolour
+paper texture, bleed above 0.3 → wet edges) and the export panel lists what is preview only.
+
 ## Materials (spec 004)
 
 You start from a real tool: Ink, Pencil, Charcoal, Chalk, Dry brush, Gouache, Watercolour,
-Spray, Oil or Texture. Each material has a **signature**: the settings that make the real tool
+Marker, Spray, Oil or Texture. Each material has a **signature**: the settings that make the real tool
 what it is, each with a narrow band (ink: round, hard, solid, no second tip, width follows
-pressure; watercolour: blotchy, soft, transparent, wet edges, little scatter; spray: soft
+pressure; watercolour: blotchy, soft, transparent, wet edges, little scatter, granulation, blooms and bleeding edges; marker: see-through even
+colour, a hard constant nib (chisel or bullet), darker where strokes overlap, ink pooling at
+the ends; spray: soft
 scattered dots that build up; oil: opaque, bristly, wet (0.35-1), so it blends with the
 colours under it; and so on, all in `MATERIALS`). The brush carries its
 material (`brush.material`, not a gene, not exported). Every bred card is **anchored**:

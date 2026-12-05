@@ -227,7 +227,7 @@ try {
   await page.goto(page.url())
   await page.getByRole('button', { name: 'New', exact: true }).click()
   const names = await page.getByTestId('material').locator('strong').allInnerTexts()
-  if (names.length !== 10 || !names.includes('Texture') || !names.includes('Oil') || names.some((n) => /Bark|Stone|Crosshatch/.test(n))) fail(`start screen materials: ${names.join(', ')}`)
+  if (names.length !== 11 || !names.includes('Texture') || !names.includes('Oil') || !names.includes('Marker') || names.some((n) => /Bark|Stone|Crosshatch/.test(n))) fail(`start screen materials: ${names.join(', ')}`)
   await page.getByTestId('material').filter({ hasText: 'Ink' }).first().click()
   await page.waitForTimeout(300)
   for (let round = 0; round < 5; round++) {
@@ -252,6 +252,17 @@ try {
   if (oilLabels.some((l) => !/firm paint|wet paint|very wet/.test(l))) fail(`Oil: every card should be wet paint: ${oilLabels.join(' | ')}`)
   if (shots) await page.screenshot({ path: `${shots}/6-oil.png` })
   console.log('oil: every card is wet paint')
+  // spec 006: Watercolour granulates/blooms/bleeds; Marker cards read as markers
+  await page.locator('.become[data-material="watercolour"]').click()
+  await page.waitForTimeout(400)
+  const wcLabels = await page.locator('[data-testid=card] .label').allInnerTexts()
+  if (wcLabels.filter((l) => /granulating|blooms|bleeding edges/.test(l)).length < 5) fail(`Watercolour: most cards should show its new effects: ${wcLabels.join(' | ')}`)
+  await page.locator('.become[data-material="marker"]').click()
+  await page.waitForTimeout(400)
+  const mkLabels = await page.locator('[data-testid=card] .label').allInnerTexts()
+  if (mkLabels.some((l) => !/marker/.test(l))) fail(`Marker: every card should be a marker: ${mkLabels.join(' | ')}`)
+  if (shots) await page.screenshot({ path: `${shots}/7-marker.png` })
+  console.log('watercolour shows its effects; marker cards are markers')
   if (errors.length) fail('console errors:\n' + errors.join('\n'))
   else console.log('no console errors')
 } finally {
