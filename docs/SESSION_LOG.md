@@ -21,6 +21,10 @@ Newest at the top. Each entry: date, done, next, blockers, spec status.
 - **Then:** the user's rule: wet looks are smooth clumps or runny liquid; noise and grain read
   dry (decisions 0024, 0025). Watercolour lost its paper grain and noise; Oil keeps at most a
   faint canvas weave.
+- **Then:** six watercolour wash textures (decision 0026; 70 textures) used as Watercolour's
+  own; textures now run from the tool's own on the left to others on the right (decision
+  0027, the user's idea). The texture-speed test got a 20 s time limit (70 textures built six
+  times passed vitest's 5 s default). 104 unit tests, e2e passes.
 
 ## 2026-12-04 (spec 005: wet mixing)
 
