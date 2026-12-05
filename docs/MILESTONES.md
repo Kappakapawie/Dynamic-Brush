@@ -74,4 +74,5 @@
   material): dry media catch the tooth by pressure with fine, two-tone specks that stay fixed
   to the paper; wet media pool, edge or stay flat as the real medium does; and the response
   exports as Photoshop texture settings. Dry media first: `docs/specs/009-every-mark-has-texture.md`.
-- Status: planned (spec 009 drafted, awaiting approval)
+- Status: active (2026-12-05): spec 009 done: Pencil, Charcoal and Chalk catch the paper tooth
+  by pressure. Next tickets: ink and marker, watercolour, gouache and oil, spray.

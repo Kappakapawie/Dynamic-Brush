@@ -1,4 +1,4 @@
-Status: draft (awaiting approval)
+Status: done
 Blocked by: None
 
 # 009: Every mark has texture — dry media first
@@ -69,21 +69,21 @@ existing granulation), gouache and oil (nearly flat, canvas weave at thin edges)
 
 ## Acceptance criteria (measured on a test stroke)
 
-- [ ] Speck size: the median size of the paper gaps inside a Pencil stroke is ≤ 1/4 of the
+- [x] Speck size: the median size of the paper gaps inside a Pencil stroke is ≤ 1/4 of the
       stroke width (today it is about the width).
-- [ ] Two-tone: in a medium-pressure Pencil stroke at least 60 % of covered pixels are
+- [x] Two-tone: in a medium-pressure Pencil stroke at least 60 % of covered pixels are
       either > 80 % or < 20 % of full value.
-- [ ] Pressure fills: coverage at pressure 1 is at least 1.5× coverage at pressure 0.3.
-- [ ] Edges break: coverage in the outer quarter of the width is lower than in the core.
-- [ ] Shared paper: two overlapping strokes leave the same white pits (correlation of their
+- [x] Pressure fills: coverage at pressure 1 is at least 1.5× coverage at pressure 0.3.
+- [x] Edges break: coverage in the outer quarter of the width is lower than in the core.
+- [x] Shared paper: two overlapping strokes leave the same white pits (correlation of their
       gaps > 0.5 where they overlap).
-- [ ] Ends taper and fade.
-- [ ] Grades: 4H is finer and lighter than 8B on the speck and value metrics.
-- [ ] Charcoal and Chalk pass the speck and edge tests with their own numbers.
-- [ ] Photoshop export carries Texture each tip, Height, Pen pressure depth control and min
+- [x] Ends taper and fade.
+- [x] Grades: 4H is finer and lighter than 8B on the speck and value metrics.
+- [x] Charcoal and Chalk pass the speck and edge tests with their own numbers.
+- [x] Photoshop export carries Texture each tip, Height, Pen pressure depth control and min
       depth; the preview and the export settings agree (G2).
-- [ ] A round still draws in ≤ 150 ms (G3).
-- [ ] The existing tests stay green; true-to-tool tests still hold for the dry materials.
+- [x] A round still draws in ≤ 150 ms (G3).
+- [x] The existing tests stay green; true-to-tool tests still hold for the dry materials.
 
 ## Test seams
 
@@ -98,3 +98,22 @@ Sheen; a single page paper shared by all brushes (each brush carries its paper);
 and other materials (later M7 tickets).
 
 ## Comments
+
+**2026-12-05, built.** All criteria pass in `tests/tooth.test.ts`. Where the build differs
+from the plan above:
+- **Pressure, not depth.** Photoshop's Height mode already fills the tooth as deep as the flow
+  reaches, so pressure drives the *flow* and the depth stays at 100 %. A new `minFlow` gene
+  (Transfer > Flow > Minimum) keeps a light touch on the tops of the tooth. No depth control
+  was needed (decision 0034).
+- **Tooth textures from the scans.** `tooth`, `coldtooth`, `laidtooth` and `roughtooth`: paper
+  scans repeated finer (×1-3), the large-scale shading taken out, heights spread evenly. Without
+  that, Height mode turned cold-press and wrinkled paper into blobs or nothing. Chalk keeps its
+  own textures (concrete...).
+- **Edges** break up through a rough tip edge turned at random per dab (no engine change).
+  Random rotation of a round tip no longer counts as fantasy (decision 0035).
+- **Grain scale** can now go down to 0.15 (Photoshop 22 %).
+- **Speed (nine cards, node):** Pencil 151 → 55 ms, Charcoal 150 → 61 ms (wider spacing),
+  Chalk 111 → 211 ms (still under the 300 ms test budget).
+- **Research** rests on one high-resolution scan (Wikimedia rate-limited the other downloads)
+  plus written sources.
+

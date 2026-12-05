@@ -4,6 +4,9 @@ The realistic textures are made from photo scans released under CC0 (public doma
 [ambientCG](https://ambientcg.com) and [Poly Haven](https://polyhaven.com). No attribution is
 required; we list them out of thanks. `tools/build-scans.py` rebuilds `src/engine/scans.ts`.
 
+The paper tooth textures of spec 009 are made from these same scans in code (`toothGrain`):
+`tooth` from paper, `coldtooth` from coldpress, `laidtooth` from laid, `roughtooth` from watercolour.
+
 | Texture | Source | Asset | Map used |
 |---|---|---|---|
 | paper | ambientCG | [Paper001](https://ambientcg.com/view?id=Paper001) | disp |

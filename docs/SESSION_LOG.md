@@ -2,6 +2,19 @@
 
 Newest at the top. Each entry: date, done, next, blockers, spec status.
 
+## 2026-12-05 (spec 009: every mark has texture, dry media)
+
+- **Done:** Studied real graphite (a Commons hatching scan, graphite guides, Procreate grain
+  docs) against our Pencil. Spec 009 (decisions 0034, 0035): Pencil, Charcoal and Chalk texture
+  each dab in Height mode with flow following pressure and a new `minFlow` gene, on four new
+  paper tooth textures made from the scans. Light pressure leaves fine specks on the tooth,
+  heavy pressure fills it, edges break up, crossing strokes share the paper's pits, and it all
+  exports to Photoshop. 137 unit tests (16 new in `tests/tooth.test.ts`), e2e passes.
+- **Next:** The user judges the new pencil, charcoal and chalk. Then M7 tickets for ink and
+  marker, watercolour, gouache and oil, spray.
+- **Blockers:** Wikimedia rate-limits this container, so only one reference photo came through.
+- **Spec status:** 009 done.
+
 ## 2026-12-05 (taper push)
 
 - **Done:** Push pair Tighter taper / Wider taper (decision 0032): how much the line thins at a

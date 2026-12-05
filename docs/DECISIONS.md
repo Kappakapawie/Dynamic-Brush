@@ -100,3 +100,10 @@ The user wanted a specific way to make the tip's width answer pressure tighter o
 
 ## 0033: A Less broken push, and push names that say what they change
 The user asked how to make a stroke more coherent (less jagged, less split up, less varied) and wanted it clearer in the names. Nothing switched the second tip off again, so Less broken joins More broken as its opposite. Rougher/Smoother became Rougher edges/Smoother edges and Tighter became Less scattered (it was easy to confuse with Tighter taper).
+
+## 0034: Dry media catch the paper tooth by pressure (Height mode, texture each tip, minimum flow)
+The user: every brush should realistically have some texture, not only texture brushes; look at real pencil first. Real graphite (a hatching scan, graphite guides, Procreate grain docs) is nearly two-tone fine specks: light pressure touches only the tops of the paper tooth, heavy pressure fills the dips, edges break up, the tooth belongs to the paper. Ours was a blotchy grey worm (a grainy tip in subtract mode, magnified by the card scale). Pencil, Charcoal and Chalk now texture each dab in Height mode at full depth with flow following pressure, plus a new `minFlow` gene (Photoshop's Transfer > Flow > Minimum, written as `Mnm ` in the flow dynamics), on four new tooth textures made from the paper scans (finer, shading removed, heights evened out). We chose this over "depth follows pressure" because Photoshop's Height mode already fills the tooth by flow, so it exports exactly; graphite sheen was left out because it can't export. Each brush carries its paper (no page-wide paper).
+
+## 0035: Random tip rotation is only fantasy for tips that point somewhere
+Turning a round pencil or charcoal tip at random per dab is what a hand does and keeps rough edges from repeating; the realism score counted any angle jitter as fantasy and realistic cards capped it at 0.15. Now both scale with how much the tip has a direction (`tipOriented`: ellipse and bristle tips fully, others by how squashed they are).
+

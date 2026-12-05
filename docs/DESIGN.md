@@ -90,7 +90,7 @@ spray, canvas for oil, the wash group for watercolour...). Realistic (left) card
 one of them; fantasy (right) cards mostly explore other textures; a card with a foreign texture
 is always placed right of the tool's own (decision 0027). `tools/material-sheet.ts` writes a test sheet to judge every material by eye.
 
-**Real and unreal textures (spec 008, decision 0030).** 90 textures in eleven groups. Real
+**Real and unreal textures (spec 008, decision 0030).** 94 textures in eleven groups (90 + the four paper tooths of spec 009). Real
 (`REAL_GRAINS`): paper, fabric, natural, mineral, built, liquid, wash, organic; 47 of them are
 CC0 photo scans (`SCANS` in `src/engine/scans.ts`, built by `tools/build-scans.py`; credits in
 `docs/TEXTURE_CREDITS.md`), turned, mirrored and shifted by the texture's variation setting.
@@ -118,8 +118,27 @@ your grade, one far from it), placed in the left column; so after any number of 
 picks there is always a real pencil to click back to. Their label names the grade ("Pencil 6B ·
 paper texture", `cardLabel`); `isTrue` tells whether a card still is exactly true. A true card
 that is too faint (a darkening mode on dark paper) switches to normal mode, then to the strong
-end of its grades. Pencil draws with graphite on the tops of the paper tooth: a fine paper
-texture in subtract mode (decision 0029).
+end of its grades. Pencil draws with graphite on the tops of the paper tooth (decision 0029,
+reworked in spec 009 below).
+
+**Every mark has texture: dry media (spec 009, decision 0034).** Texture is not only for the
+Texture material: a real medium always meets the paper. Pencil, Charcoal and Chalk now catch a
+**paper tooth** the way real graphite does: light pressure marks only the tops of the tooth
+(scattered fine specks), heavy pressure fills the dips too (a solid core), the sides break up
+more than the middle, and the tooth stays on the paper, so crossing strokes skip the same pits.
+How: each dab is textured (*texture each tip*) in **Height** mode at full depth, with flow
+following pressure; Height mode fills the tooth as deep as the flow reaches, so pressure decides
+how much paper shows. `minFlow` (Photoshop: Transfer > Flow > Minimum) keeps a light touch on
+the tops of the tooth. The tips are near-solid with rough edges, turned at random per dab (a
+hand turning the pencil), spaced 0.2-0.25 so the tooth doesn't fill by build-up. Grades: hard
+pencils have a finer tooth and lighter, never-full marks; soft ones bigger flecks and darker.
+Charcoal: a grainy tip on a rougher tooth; chalk: concrete-like grain and a low reach, so even
+full pressure skips the dips. All of it exports as Photoshop texture settings.
+**Tooth textures** (`tooth`, `coldtooth`, `laidtooth`, `roughtooth` in the paper group): real
+paper scans repeated finer, the large-scale shading taken out and the heights spread evenly
+over 0..1 (`toothGrain`), so every paper fills evenly with pressure. Random tip rotation only
+counts as fantasy (and is only capped on realistic cards) as far as the tip has a direction
+(`tipOriented`). Later M7 tickets give the other materials their own paper response.
 
 ## Evolution model
 
