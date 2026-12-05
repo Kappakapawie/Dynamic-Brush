@@ -63,9 +63,11 @@
   let visited = $state<number[]>([0])
   let locks = $state<string[]>([])
   let selected = $state<number[]>([])
-  let fgHex = $state('#1f1d24')
-  let bgHex = $state('#c4553f')
-  let paperHex = $state('#f6f1e7')
+  /** The first standard colours: the start screen always previews the materials with these. */
+  const START_COLORS = { fg: '#1f1d24', bg: '#c4553f', paper: '#f6f1e7' }
+  let fgHex = $state(START_COLORS.fg)
+  let bgHex = $state(START_COLORS.bg)
+  let paperHex = $state(START_COLORS.paper)
   let plain = $state(false)
   let simulate = $state(true)
   let scribble = $state<Path[]>([])
@@ -417,7 +419,7 @@
     const draw = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1)
       const w = Math.round(node.clientWidth * dpr), h = Math.round(node.clientHeight * dpr)
-      if (w > 0 && h > 0) blit(node, renderScene(materialBrush(id), 3, { w, h, fg, bg, paper: hexToRgb(paperHex), plain: false, step: 'tip', scribble: [] }))
+      if (w > 0 && h > 0) blit(node, renderScene(materialBrush(id), 3, { w, h, fg: hexToRgb(START_COLORS.fg), bg: hexToRgb(START_COLORS.bg), paper: hexToRgb(START_COLORS.paper), plain: false, step: 'tip', scribble: [] }))
     }
     requestAnimationFrame(draw)
     return { update: draw }
