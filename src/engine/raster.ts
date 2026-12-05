@@ -1,5 +1,5 @@
 import { type Brush, n, on, s } from './brush'
-import { GRAIN_RES, grainAdjust, grainRecipe, makeGrain } from './grain'
+import { GRAIN_RES, grainAdjust, grainRecipe, grainSpan, makeGrain } from './grain'
 import { sample, sampleWrap, type Mask } from './mask'
 import type { Dab } from './stroke'
 import { dualRecipe, makeTip, tipRecipe, TIP_RES } from './tip'
@@ -189,6 +189,7 @@ export class StrokeBuffer {
   private count = 0
   private tip: Mask
   private grain: Mask | null
+  private grainSpan = 1
   private adj: (t: number) => number
   // wet mixing (spec 005): the paint the brush has picked up, and where the last dab was
   private wet: number
@@ -214,7 +215,9 @@ export class StrokeBuffer {
     const tipPx = n(b, 'size') * ctx.scale
     const grainPx = n(b, 'grainScale') * ctx.scale * 1.5 * GRAIN_RES
     this.tip = makeTip(tipRecipe(b), ctx.draft ? DRAFT_RES : resFor(tipPx, TIP_RES))
-    this.grain = on(b, 'grainOn') ? makeGrain(grainRecipe(b), ctx.draft ? DRAFT_RES : resFor(grainPx, GRAIN_RES)) : null
+    const recipe = grainRecipe(b)
+    this.grainSpan = grainSpan(recipe) // a mixed tile may span several single-texture tiles (spec 008)
+    this.grain = on(b, 'grainOn') ? makeGrain(recipe, ctx.draft ? DRAFT_RES : resFor(grainPx, GRAIN_RES)) : null
     this.adj = grainAdjust(b)
     if (on(b, 'dualOn')) this.dualBuf = new Float32Array(W * H)
     this.wet = (n(b, 'wetness') || 0) > 0 && ctx.under ? n(b, 'wetness') : 0
@@ -244,7 +247,7 @@ export class StrokeBuffer {
 
   private grainAt(px: number, py: number) {
     // pixels per texel; a lower-resolution grain has bigger texels, so the tile keeps its size
-    const gs = (n(this.b, 'grainScale') * this.ctx.scale * 1.5 * GRAIN_RES) / this.grain!.w
+    const gs = (n(this.b, 'grainScale') * this.ctx.scale * 1.5 * GRAIN_RES * this.grainSpan) / this.grain!.w
     return this.adj(sampleWrap(this.grain!, px / gs, py / gs))
   }
 

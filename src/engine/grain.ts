@@ -1,26 +1,98 @@
 import { type Brush, n, on, s } from './brush'
-import { makeMask, type Mask } from './mask'
+import { makeMask, type Mask, sampleWrap } from './mask'
 import { fbm, valueNoise, worley } from './noise'
 import { SCAN_RES, SCANS } from './scans'
 
 export const GRAIN_RES = 128
 
-export type GrainRecipe = { type: string; seed: number }
+export type MixRecipe = { type: string; seed: number; mode: string; invert: boolean; amount: number; scale: number }
+export type GrainRecipe = { type: string; seed: number; mix?: MixRecipe }
+
+/** The second texture's size, snapped to whole steps (½, 1, 2, 3, 4) so the merged tile repeats seamlessly. */
+export function mixStep(x: number): number {
+  return x < 0.75 ? 0.5 : Math.min(4, Math.max(1, Math.round(x)))
+}
 
 export function grainRecipe(b: Brush): GrainRecipe {
-  return { type: s(b, 'grainType'), seed: n(b, 'grainSeed') }
+  const r: GrainRecipe = { type: s(b, 'grainType'), seed: n(b, 'grainSeed') }
+  // spec 008: a second texture; off (or a brush saved without it) is exactly the single texture
+  if (b.mixOn === true && typeof b.mixType === 'string' && ((b.mixAmount as number) ?? 0.5) > 0) {
+    r.mix = { type: b.mixType, seed: (b.mixSeed as number) ?? 0, mode: (b.mixMode as string) ?? 'multiply', invert: !!b.mixInvert, amount: (b.mixAmount as number) ?? 0.5, scale: mixStep((b.mixScale as number) ?? 1) }
+  }
+  return r
+}
+
+/** How many single-texture tiles one tile of this recipe spans (a bigger second texture needs a bigger tile). */
+export function grainSpan(r: GrainRecipe): number {
+  return r.mix ? Math.max(1, r.mix.scale) : 1
 }
 
 const cache = new Map<string, Mask>()
 
 /** Seamless grain texture, 1 = high point (takes paint). Cached by recipe. */
 export function makeGrain(r: GrainRecipe, res = GRAIN_RES): Mask {
-  const key = `${r.type}:${r.seed}:${res}`
+  const mx = r.mix
+  const key = `${r.type}:${r.seed}:${res}` + (mx ? `|${mx.type}:${mx.seed}:${mx.mode}:${mx.invert}:${mx.amount}:${mx.scale}` : '')
   const hit = cache.get(key)
   if (hit) return hit
-  const m = buildGrain(r, res)
+  const m = mx ? mixGrain(makeGrain({ type: r.type, seed: r.seed }, res), makeGrain({ type: mx.type, seed: mx.seed }, res), mx, r.seed) : buildGrain(r, res)
   if (cache.size > 100) cache.clear()
   cache.set(key, m)
+  return m
+}
+
+/**
+ * Two textures merged into one seamless tile (spec 008). The tile spans max(1, scale) copies of
+ * the first texture, so the second can be up to four times as big and still repeat cleanly.
+ *  - multiply: both at once; overlay: the second deepens the first's contrast;
+ *  - bigsmall: the first's large shapes with the second as fine surface detail on top;
+ *  - inside: the second only in the first's high parts (low parts when inverted);
+ *  - morph: a sharpened in-between of the two shapes;
+ *  - collage: pieces of the second cut out with scissors (straight edges) or torn, turned at
+ *    random and pasted over the first, with a pale paper edge and a soft shadow.
+ */
+function mixGrain(A: Mask, B: Mask, mx: MixRecipe, seed: number): Mask {
+  const N = A.w, span = Math.max(1, mx.scale), T = N * span, t = mx.amount
+  const m = makeMask(T, T)
+  const fb = 1 / mx.scale // B texels per tile pixel
+  const S = seed * 7919 + 11
+  const G = 3 * span // collage pieces per tile side
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const a = A.data[(y % N) * N + (x % N)]
+    let v: number
+    if (mx.mode === 'collage') {
+      // torn pieces wobble their outline; cut ones keep the straight Voronoi edges
+      const u = x / T, w = y / T
+      const torn = hash(S, 1, 1) < 0.5 ? 0 : 0.35 / G
+      const du = torn ? (fbm(S + 1, u * 4 * span, w * 4 * span, 3, 4 * span) - 0.5) * torn : 0
+      const dv = torn ? (fbm(S + 2, u * 4 * span, w * 4 * span, 3, 4 * span) - 0.5) * torn : 0
+      const c = cells(S, ((u + du) % 1 + 1) % 1, ((w + dv) % 1 + 1) % 1, G, 0.9)
+      const on = hash(S, c.id, 3) < 0.25 + 0.6 * t
+      const edge = c.f2 - c.f1
+      if (on) {
+        // each piece is its own clipping: the second texture turned and shifted per piece
+        const ang = hash(S, c.id, 4) * Math.PI * 2, ca = Math.cos(ang), sa = Math.sin(ang)
+        // measured from the piece's own centre, so a piece crossing the tile edge stays whole
+        const px = (c.dx * T / G) * fb, py = (c.dy * T / G) * fb
+        const b = sampleWrap(B, px * ca - py * sa + hash(S, c.id, 5) * N, px * sa + py * ca + hash(S, c.id, 6) * N)
+        v = edge < 0.05 ? 0.95 : b // the pale cut edge of the paper
+      } else v = a * (edge < 0.08 && hash(S, c.id, 3) >= 0.25 + 0.6 * t ? 0.75 + edge * 3 : 1)
+    } else {
+      const b = sampleWrap(B, x * fb, y * fb)
+      switch (mx.mode) {
+        case 'overlay': { const o = a < 0.5 ? 2 * a * b : 1 - 2 * (1 - a) * (1 - b); v = a + (o - a) * t; break }
+        case 'bigsmall': v = a * (1 - 0.4 * t) + (b - 0.5) * t * (0.4 + 0.6 * a); break
+        case 'inside': { const k = smooth(0.4, 0.7, mx.invert ? 1 - a : a) * t; v = a * (1 - k) + b * k; break }
+        case 'morph': v = smooth(0.25, 0.75, a * (1 - t) + b * t); break
+        default: v = a * (1 - t + t * b) // multiply
+      }
+    }
+    m.data[y * T + x] = v
+  }
+  let lo = Infinity, hi = -Infinity
+  for (const x of m.data) { lo = Math.min(lo, x); hi = Math.max(hi, x) }
+  const sp = hi - lo || 1
+  for (let i = 0; i < m.data.length; i++) m.data[i] = (m.data[i] - lo) / sp
   return m
 }
 
@@ -434,10 +506,17 @@ function buildGrain(r: GrainRecipe, N: number): Mask {
         case 'lightning': {
           // forked lightning bolts with a glow
           let g = 0
+          // each bolt's path depends only on the row: worked out once per row
+          let row = memo.get(-1 - iy)
+          if (!row) {
+            row = []
+            for (let k = 0; k < 4; k++) row.push([(k + 0.5) / 4 + (fbm(seed + k * 11, v * 8, k * 3, 3, 8) - 0.5) * 0.35, (fbm(seed + k * 13, v * 4, k, 2, 4) - 0.5) * 0.3 * smooth(0.3, 0.7, (v * 2 + k * 0.3) % 1)])
+            memo.set(-1 - iy, row)
+          }
           for (let k = 0; k < 4; k++) {
-            const x = (k + 0.5) / 4 + (fbm(seed + k * 11, v * 8, k * 3, 3, 8) - 0.5) * 0.35
+            const x = row[k][0]
             let d = Math.abs(u - x); d = Math.min(d, 1 - d)
-            const fork = (fbm(seed + k * 13, v * 4, k, 2, 4) - 0.5) * 0.3 * smooth(0.3, 0.7, (v * 2 + k * 0.3) % 1)
+            const fork = row[k][1]
             let d2 = Math.abs(u - x - fork); d2 = Math.min(d2, 1 - d2)
             g = Math.max(g, Math.exp(-d * 90) + Math.exp(-d * 14) * 0.3, Math.exp(-d2 * 140) * 0.7)
           }

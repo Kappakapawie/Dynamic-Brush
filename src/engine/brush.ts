@@ -57,10 +57,18 @@ export const GRAIN_NAMES: Record<string, string> = {
 }
 const TIP_NAMES: Record<string, string> = { round: 'Round', ellipse: 'Oval', torn: 'Torn', bristly: 'Bristle', grainy: 'Grainy', splotch: 'Blotchy' }
 
+/** The texture's name; a mix names both ("paper × laid", "lichen in bark", "bark collage with stars"). */
+export function textureName(b: Brush): string {
+  const a = GRAIN_NAMES[b.grainType as string] ?? 'textured'
+  if (!b.mixOn || ((b.mixAmount as number) ?? 0.5) <= 0 || b.mixType === b.grainType) return a
+  const m = GRAIN_NAMES[b.mixType as string] ?? 'texture', w = MIX_WORDS[b.mixMode as string] ?? '×'
+  return w === 'in' ? `${m} in ${a}` : `${a} ${w} ${m}`
+}
+
 /** A short plain-language description of a brush, for the card label. */
 export function describe(b: Brush): string {
   const parts = [`${TIP_NAMES[b.tipForm as string] ?? 'Custom'} tip`]
-  if (b.grainOn) parts.push(`${GRAIN_NAMES[b.grainType as string] ?? 'textured'} texture`)
+  if (b.grainOn) parts.push(`${textureName(b)} texture`)
   const traits: string[] = []
   const wet = (b.wetness as number) || 0
   if (b.material === 'marker') traits.push('marker')
@@ -78,6 +86,10 @@ export function describe(b: Brush): string {
   if (b.angleControl === 'direction' && (b.roundness as number) < 0.7) traits.push('calligraphic')
   return [...parts, ...traits.slice(0, 2)].join(' · ')
 }
+/** How two textures merge (spec 008): both at once, contrast, big + small, one inside the other, an in-between, a cut-paper collage. */
+export const MIX_MODES = ['multiply', 'overlay', 'bigsmall', 'inside', 'morph', 'collage'] as const
+const MIX_WORDS: Record<string, string> = { multiply: '×', overlay: '×', bigsmall: '+', inside: 'in', morph: '↔', collage: 'collage with' }
+
 export const TEXTURE_MODES = [
   'multiply', 'subtract', 'darken', 'overlay', 'colorDodge',
   'colorBurn', 'linearBurn', 'hardMix', 'height', 'linearHeight',
@@ -222,6 +234,14 @@ export const GENES: Gene[] = [
   num('blooms', 'flow', 'Blooms', 0, 1, 0), // cauliflower blooms: pale spots with dark rims inside the wash
   num('bleed', 'flow', 'Bleed', 0, 1, 0), // edges feather out unevenly into the paper, darker at the rim
   num('pooling', 'flow', 'Ink pooling', 0, 1, 0), // ink pools darker where the nib starts and stops
+  // spec 008: a second texture merged into the first (baked into one pattern on export)
+  bool('mixOn', 'grain', 'Mix textures', false),
+  choice('mixType', 'grain', 'Second texture', GRAIN_TYPES, 'canvas'),
+  seed('mixSeed', 'grain', 'Second texture variation'),
+  choice('mixMode', 'grain', 'Mix mode', MIX_MODES, 'multiply'),
+  bool('mixInvert', 'grain', 'Mix into the dips', false),
+  num('mixAmount', 'grain', 'Mix amount', 0, 1, 0.5),
+  num('mixScale', 'grain', 'Second texture size', 0.5, 4, 1), // snapped to ½, 1, 2, 3, 4 so the mix tiles
 ]
 
 export const GENE_BY_ID: Record<string, Gene> = Object.fromEntries(GENES.map((g) => [g.id, g]))

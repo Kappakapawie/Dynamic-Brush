@@ -65,4 +65,5 @@
   shows new textures, and Explore breeds brushes whose texture is a merge of two textures (multiply,
   overlay, big + small, inside, morph), baked into one pattern so Photoshop gets it exactly;
   the left column only mixes the tool's own textures. Spec: `docs/specs/008-texture-mixing.md`.
-- Status: planned (spec 008 waiting for approval).
+- Status: done (2026-12-05): spec 008 built: real photo-scan textures, 12 dream textures,
+  real left / unreal right, always-new textures, six mix modes including collage.

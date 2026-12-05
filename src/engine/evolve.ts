@@ -1,5 +1,5 @@
 import { type Brush, clampGene, FANCY_GRAINS, GENE_BY_ID, GENES, type Gene, genesOf, GRAIN_TYPES, REAL_GRAINS, type StepId } from './brush'
-import { anchor, MATERIAL_BY_ID, ownTextures, trueToTool } from './material'
+import { anchor, MATERIAL_BY_ID, materialBrush, ownTextures, trueToTool } from './material'
 import { rng, type Rng } from './random'
 
 /** Word nudges: named directions in settings space. Only genes of the current step apply. */
@@ -169,14 +169,33 @@ function tame(c: Brush, genes: Gene[], loose = 0) {
   if (may.has('dualMode') && EXOTIC_DUAL.has(c.dualMode as string)) c.dualMode = 'multiply'
 }
 
+/** The grade whose settings come closest to a card that wasn't built true to the tool. */
+function nearestGrade(b: Brush): number {
+  const ends = MATERIAL_BY_ID[b.material as string]?.grades?.ends
+  if (!ends) return 0.5
+  let best = 0.5, bestD = Infinity
+  for (let k = 0; k <= 10; k++) {
+    const t = k / 10, tb = trueToTool(b.material as string, t)
+    let d = 0
+    for (const id of Object.keys(ends[0])) {
+      const g = GENE_BY_ID[id], x = tb[id], y = b[id]
+      if (typeof x === 'number' && typeof y === 'number' && g.max !== undefined && g.min !== undefined) d += Math.abs(x - y) / (g.max - g.min || 1)
+      else if (x !== y) d += 1
+    }
+    if (d < bestD) { bestD = d; best = t }
+  }
+  return best
+}
+
 /**
  * The grade of a true card: the first one near the grade you picked (or a random one), the
  * second far from it, so the left column offers two different real tools (a 2H and a 6B).
  */
 function gradeFor(parent: Brush, idx: number, r: Rng): number {
-  const at = typeof parent.grade === 'number' ? parent.grade : r.next()
-  if (idx === 0) return Math.min(1, Math.max(0, at + (r.next() - 0.5) * 0.3))
-  return at < 0.5 ? 0.6 + 0.4 * r.next() : 0.4 * r.next()
+  const at = typeof parent.grade === 'number' ? parent.grade : nearestGrade(parent)
+  if (idx === 0) return Math.min(1, Math.max(0, at + (r.next() - 0.5) * 0.2))
+  // at least 0.2 from the first card's grade (which is within 0.1 of yours)
+  return at < 0.5 ? at + 0.3 + (0.7 - at) * r.next() : (at - 0.3) * r.next()
 }
 
 /** Does the brush use a texture that isn't its tool's own? */
@@ -224,14 +243,53 @@ function freshTexture(c: Brush, mood: Mood | undefined, genes: Gene[], r: Rng, h
 }
 
 /**
- * The Texture material is all about the texture (spec 008): its tip, colour and motion move
- * only a little (a third of the way), while the texture explores freely.
+ * Mixed textures by column (spec 008). Realistic cards only mix two of the tool's own textures
+ * (the Texture material: two real ones); in between mixes now and then; fantasy cards mix more
+ * as rounds heat up, anything goes, and on the Texture material at least one half is unreal.
  */
-function textureFirst(c: Brush, parent: Brush, genes: Gene[], r: Rng) {
+function mixByColumn(c: Brush, mood: Mood | undefined, genes: Gene[], r: Rng, heat: number) {
+  const may = (id: string) => genes.some((g) => g.id === id)
+  if (!may('mixOn') || !c.grainOn) return
+  const own = ownTextures(c)
+  const real = own ?? (c.material === 'texture' ? REAL_GRAINS : GRAIN_TYPES)
+  const on = mood === 'real' ? 0.15 : mood === 'mid' ? 0.2 + 0.2 * heat : mood === 'fantasy' ? 0.3 + 0.4 * heat : 0.25
+  if (r.next() < on) c.mixOn = true
+  if (!c.mixOn) return
+  let pool: readonly string[] = mood === 'real' ? real : mood === 'fantasy' || heat >= 0.5 ? GRAIN_TYPES : REAL_GRAINS
+  if (mood === 'fantasy' && c.material === 'texture' && REAL_GRAINS.includes(c.grainType as string)) pool = FANCY_GRAINS
+  if (mood === 'real' && !real.includes(c.grainType as string)) { c.mixOn = false; return }
+  pool = pool.filter((t) => t !== c.grainType)
+  if (!pool.length) { c.mixOn = false; return }
+  if (may('mixType') && !pool.includes(c.mixType as string)) c.mixType = r.pick(pool)
+  if (!pool.includes(c.mixType as string)) c.mixOn = false
+  if (mood === 'real' && may('mixMode') && c.mixMode === 'collage') c.mixMode = r.pick(['multiply', 'overlay', 'bigsmall', 'inside'])
+}
+
+/**
+ * Crossing two cards with different textures (+): some children mix the first card's texture
+ * with the second's (spec 008).
+ */
+function crossTextures(c: Brush, parents: Brush[], genes: Gene[], r: Rng) {
+  if (parents.length < 2 || !genes.some((g) => g.id === 'mixOn') || !c.grainOn) return
+  const other = parents.find((p) => p.grainOn && p.grainType !== c.grainType)
+  if (!other || r.next() < 0.4) return
+  c.mixOn = true
+  c.mixType = other.grainType
+  c.mixSeed = other.grainSeed
+  if ((c.mixAmount as number) < 0.3) c.mixAmount = 0.5
+}
+
+/**
+ * The Texture material is all about the texture (spec 008): its tip, colour and motion stay
+ * within a third of the way from its start brush (a solid textured stamp), round after round,
+ * so the texture always carries the card; the texture explores freely.
+ */
+function textureFirst(c: Brush, genes: Gene[], r: Rng) {
   if (c.material !== 'texture') return
+  const base = materialBrush('texture')
   for (const g of genes) {
     if (g.step === 'grain') continue
-    const a = parent[g.id], b = c[g.id]
+    const a = base[g.id], b = c[g.id]
     if (typeof a === 'number' && typeof b === 'number') c[g.id] = clampGene(g, a + (b - a) * 0.35)
     else if (r.next() < 0.65) c[g.id] = a
   }
@@ -505,7 +563,9 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
       anchor(c) // the material's signature always wins: an ink brush stays ink (spec 004)
       if (opts.fine) c.grainType = parents[0].grainType // fine-tuning keeps your texture (spec 008)
       if (!opts.fine && !slot?.keepTexture && !locks.has('grainType')) freshTexture(c, slot?.mood, slotGenes, r, heat, usedTex, picked, !!slot?.newTexture)
-      textureFirst(c, parents[0], slotGenes, r)
+      textureFirst(c, slotGenes, r)
+      if (!opts.fine && !locks.has('mixOn')) mixByColumn(c, slot?.mood, slotGenes, r, heat)
+      crossTextures(c, parents, slotGenes, r)
       const cLook = opts.look?.(c)
       let d = Math.min(...out.map((o, j) => (looks && cLook ? pixelDistance(looks[j], cLook) : distance(o, c, slotGenes))))
       if (opts.lively && cLook) d += liveliness(cLook) * LIVELY_WEIGHT

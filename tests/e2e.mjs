@@ -208,6 +208,10 @@ try {
   await page.getByRole('tab', { name: 'Step by step', exact: true }).click()
   await page.getByText('Next step →').click()
   await page.waitForTimeout(300)
+  // spec 008: the Grain step lists the mix settings with the other texture settings
+  await page.getByText('🔒 Lock settings').click()
+  if ((await page.getByRole('button', { name: /Mix textures/ }).count()) !== 1) fail('Grain step: no "Mix textures" setting')
+  await page.getByText('🔒 Lock settings').click()
   await page.getByText('▶ Play all').click()
   await page.waitForTimeout(700)
   if (shots) await page.screenshot({ path: `${shots}/3-grain-demo.png` })
@@ -235,6 +239,22 @@ try {
   if (![3, 6].every((i) => /^Pencil \d?[HB]/.test(penLabels[i] ?? ''))) fail(`Pencil: the left column should stay pencil: ${penLabels.join(' | ')}`)
   if (shots) await page.screenshot({ path: `${shots}/4b-pencil.png` })
   console.log('pencil: left column still pencil after 4 right picks')
+  // spec 008: Texture is all about the texture: real left, unreal right, mixes appear
+  await page.goto(page.url())
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  await page.getByTestId('material').filter({ has: page.locator('strong', { hasText: /^Texture$/ }) }).click()
+  await page.waitForTimeout(300)
+  let mixes = 0, texLabels = []
+  for (let round = 0; round < 8; round++) {
+    await cards.nth([2, 5, 8][round % 3]).locator('canvas').click({ position: { x: 20, y: 60 } })
+    await page.waitForTimeout(250)
+    texLabels = await page.locator('[data-testid=card] .label').allInnerTexts()
+    mixes += texLabels.filter((l) => / × | in | \+ | ↔ | collage with /.test(l)).length
+  }
+  if (new Set(texLabels.map((l) => l.split(' · ')[1])).size < 7) fail(`Texture: a round should show new textures on every card: ${texLabels.join(' | ')}`)
+  if (mixes < 3) fail(`Texture: mixes should appear within 8 rounds (saw ${mixes})`)
+  if (shots) await page.screenshot({ path: `${shots}/4c-texture.png` })
+  console.log(`texture: ${mixes} mixed cards in 8 rounds`)
   // spec 004: materials keep their identity; Texture is one material; Become… swaps the tool
   await page.keyboard.press('Escape')
   await page.goto(page.url())

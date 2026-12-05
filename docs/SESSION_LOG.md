@@ -2,6 +2,22 @@
 
 Newest at the top. Each entry: date, done, next, blockers, spec status.
 
+## 2026-12-05 (spec 008: real textures, always new, texture mixing)
+
+- **Done:** The start screen previews the materials in the standard colours. Spec 008
+  (decisions 0030, 0031): 47 realistic textures are CC0 photo scans (ambientCG, Poly Haven;
+  `tools/build-scans.py`, `docs/TEXTURE_CREDITS.md`, ~770 KB); 12 new spacey "dream"
+  textures; real left / unreal right; every card in a round gets a new texture; the Texture
+  material keeps its tip near its start brush so the texture carries the card; six mix modes
+  (multiply, overlay, big + small, inside, morph, collage) baked into one exported pattern.
+  The environment now allows ambientcg.com and polyhaven hosts (approved by the user).
+  119 unit tests, e2e passes.
+- **Next:** The user judges the scans and mixes. Some large smooth scans (wrinkled paper,
+  iridescent film) read softly at card size; scans are 128 px, so very large texture scales blur.
+  Spray's airbrush end still looks clumpy.
+- **Blockers:** None.
+- **Spec status:** 007 done, 008 done.
+
 ## 2026-12-05 (spec 007: true to the tool)
 
 - **Done:** Spec 007 (decision 0029). Every material but Texture has a grade axis (Pencil

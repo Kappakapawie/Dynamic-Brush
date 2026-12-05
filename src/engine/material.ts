@@ -214,7 +214,12 @@ export const MATERIALS: Material[] = [
       tipForm: 'torn', tipHardness: 0.7, tipRoughness: 0.5, spacing: 0.08, size: 40,
       grainOn: true, grainType: 'bark', grainMode: 'subtract', grainDepth: 0.85, grainScale: 1.4, opacityControl: 'pressure', flow: 0.8,
     },
-    signature: { grainOn: true, grainDepth: [0.6, 1], wetness: [0, 0] },
+    // spec 008: the texture must always read: no per-dab texturing (it washes out where dabs overlap),
+    // no lowered contrast, modes that print the texture, a scale the 128 px tiles stay sharp at
+    signature: {
+      grainOn: true, grainDepth: [0.7, 1], wetness: [0, 0], grainEachTip: false, grainContrast: [0, 1], grainScale: [0.5, 2],
+      grainMode: ['subtract', 'height', 'linearHeight', 'multiply', 'linearBurn', 'colorBurn', 'hardMix'],
+    },
   },
 ]
 
@@ -238,6 +243,8 @@ export function ownTextures(b: Brush): readonly string[] | undefined {
 
 /** Settings a true card takes from the card you picked: size and texture (only the tool's own), nothing else. */
 const FROM_PICK = ['grainType', 'grainScale', 'grainSeed'] as const
+/** A mix of two of the tool's own textures may stay on a true card (spec 008). */
+const MIX_GENES = ['mixOn', 'mixType', 'mixSeed', 'mixMode', 'mixInvert', 'mixAmount', 'mixScale'] as const
 
 /**
  * A card true to the tool (spec 007): the material's start brush at a grade (0..1 along its
@@ -262,6 +269,7 @@ export function trueToTool(materialId: string, grade: number, from?: Brush): Bru
     out.size = clampGene(GENE_BY_ID.size, (out.size as number) * rel)
     // the texture's scale stays the tool's own where its grades set it (a pencil's fine tooth)
     if (out.grainOn && from.grainOn && m.textures?.includes(from.grainType as string)) for (const id of FROM_PICK) if (!(id in lo)) out[id] = from[id]
+    if (from.mixOn && out.grainOn && m.textures?.includes(from.mixType as string) && m.textures.includes(out.grainType as string)) for (const id of MIX_GENES) out[id] = from[id]
   }
   anchor(out, m.id)
   out.grade = g
@@ -273,7 +281,10 @@ export function trueToTool(materialId: string, grade: number, from?: Brush): Bru
 export function isTrue(b: Brush): boolean {
   if (typeof b.grade !== 'number' || typeof b.material !== 'string') return false
   const t = trueToTool(b.material, b.grade, b)
-  const free = new Set<string>(['blendMode', 'size', ...FROM_PICK]) // blend mode follows the paper; size and texture come from your pick
+  const free = new Set<string>(['blendMode', 'size', ...FROM_PICK, ...MIX_GENES]) // blend mode follows the paper; size and texture come from your pick
+  // a mix is only true when both textures are the tool's own
+  const own = MATERIAL_BY_ID[b.material]?.textures ?? []
+  if (b.mixOn && !own.includes(b.mixType as string)) return false
   return GENES.every((g) => free.has(g.id) || t[g.id] === b[g.id])
 }
 

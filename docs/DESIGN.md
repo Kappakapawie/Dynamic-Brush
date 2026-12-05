@@ -100,6 +100,13 @@ far. **Always new:** each card takes a texture from its column's pool that the p
 no earlier card in the round shows (`freshTexture`); the close card, "Your texture" cards, a
 kept or locked texture and Fine-tune keep yours.
 
+**Texture mixing (spec 008, decision 0031).** Settings `mixOn`, `mixType`, `mixSeed`,
+`mixMode` (multiply, overlay, bigsmall, inside, morph, collage), `mixInvert`, `mixAmount`,
+`mixScale` (snapped to ½-4). `grainRecipe` carries the mix; `makeGrain` merges the two tiles
+(`mixGrain`) into one that spans `grainSpan` single tiles; painting, previews and the exported
+pattern all use that one tile. Labels name both ("paper × laid", "lichen in bark", "bark collage
+with stars"). `mixByColumn` breeds mixes by column; `crossTextures` mixes two crossed cards' textures.
+
 **True to the tool (spec 007).** Every material except Texture has a **grade axis**
 (`grades`: two ends interpolated by a grade 0..1, plus names): Pencil 4H → 8B, vine →
 compressed charcoal, hard → soft pastel, fine liner → brush pen, scratchy → loaded dry

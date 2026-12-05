@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Blocked by: None
 
 # 008: Texture mixing, and a Texture material that is all about the texture
@@ -56,6 +56,9 @@ A3. **Always new textures.** In Explore, every new card gets a texture different
      - **inside**: the second texture appears only in the high parts of the first (moss in
        the ridges of bark); `mixInvert` puts it in the low parts instead;
      - **morph**: a smooth in-between of the two shapes (halfway from brick to stone).
+     - **collage** (added by the user while building): pieces of the second texture cut out
+       as with scissors (straight edges) or torn, turned at random and pasted over the first,
+       with a pale paper edge, like a magazine collage.
    - `mixAmount` 0..1: how much of the second texture comes through.
    - `mixScale`: the second texture's size relative to the first, in whole steps (½, 1, 2, 3,
      4) so the mix still tiles seamlessly.
@@ -115,3 +118,17 @@ A3. **Always new textures.** In Explore, every new card gets a texture different
 - Mixing three or more textures (a mix of a mix).
 - Importing your own image as a texture (backlog).
 - Procreate export (M3).
+
+## Comments
+
+- 2026-12-05, built: approved as written, with three changes from the user during the build:
+  (1) realistic textures are **real CC0 photo scans** (ambientCG, Poly Haven) instead of
+  invented ones (decision 0030); the eight new real textures came along as scans, and hair and
+  fish scales stay generated (no scan found), as do feathers, cells and fingerprints; (2) a sixth mix
+  mode, **collage**; (3) none. Reality differed from the spec in one place: Fine-tune has no
+  settings panel (it is small-step breeding), so there is no texture picker; the mix settings
+  appear with the other texture settings in Step by step → Grain and evolve there. The Texture
+  material's tip, colour and motion stay within a third of its start brush, and its signature
+  keeps the texture readable (no per-dab texture, no lowered contrast, printing modes, scale
+  0.5-2). `tests/texture-explore.test.ts` and `tests/mix.test.ts` cover the testing decisions;
+  the e2e checks the Grain step's mix setting and a Texture round (new textures, mixes).
