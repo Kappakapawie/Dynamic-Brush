@@ -121,11 +121,11 @@ A3. **Always new textures.** In Explore, every new card gets a texture different
 
 ## Comments
 
-- 2026-12-05, built: approved as written, with three changes from the user during the build:
+- 2026-12-05, built: approved as written, with two changes from the user during the build:
   (1) realistic textures are **real CC0 photo scans** (ambientCG, Poly Haven) instead of
   invented ones (decision 0030); the eight new real textures came along as scans, and hair and
   fish scales stay generated (no scan found), as do feathers, cells and fingerprints; (2) a sixth mix
-  mode, **collage**; (3) none. Reality differed from the spec in one place: Fine-tune has no
+  mode, **collage**. Reality differed from the spec in one place: Fine-tune has no
   settings panel (it is small-step breeding), so there is no texture picker; the mix settings
   appear with the other texture settings in Step by step → Grain and evolve there. The Texture
   material's tip, colour and motion stay within a third of its start brush, and its signature
