@@ -88,7 +88,7 @@ export const MATERIALS: Material[] = [
     genes: {
       tipForm: 'splotch', tipHardness: 0.25, tipRoughness: 0.4, spacing: 0.06, flow: 0.35, wetEdges: true, size: 40,
       grainOn: true, grainType: 'watercolour', grainMode: 'multiply', grainDepth: 0.5, colorOn: true, fgbgJitter: 0.3, colorPerTip: false,
-      granulation: 0.55, blooms: 0.4, bleed: 0.5,
+      granulation: 0.35, blooms: 0.4, bleed: 0.4,
     },
     signature: {
       tipForm: ['splotch'], tipHardness: [0, 0.4], flow: [0.2, 0.45], opacity: [0.3, 0.85], wetEdges: true, scatter: [0, 0.15], dualOn: false, wetness: [0, 0.8],

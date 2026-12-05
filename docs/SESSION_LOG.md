@@ -15,6 +15,9 @@ Newest at the top. Each entry: date, done, next, blockers, spec status.
   backlog (paper backgrounds, stamps, lettering).
 - **Blockers:** None.
 - **Spec status:** 006 done.
+- **Then:** the user found the watercolour less wet-looking. The fine per-pixel grit and the
+  noisy feathering read as dry pigment; granulation is now soft clumps (no grit), bleed a
+  smooth halo that keeps the darker pooled rim, and the start brush uses less of both.
 
 ## 2026-12-04 (spec 005: wet mixing)
 

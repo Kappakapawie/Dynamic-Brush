@@ -424,7 +424,7 @@ export class StrokeBuffer {
       col = [cs[0] * k, cs[1] * k, cs[2] * k]
       const reach = 0.5 + 0.5 * m.bleed
       const nominal = n(this.b, 'size') * this.ctx.scale // stable during the stroke, so the tiles are reused
-      const n1 = noiseTile(nominal * 0.35, 1), n2 = noiseTile(Math.max(1.5, nominal * 0.1), 2)
+      const n1 = noiseTile(nominal * 0.5, 1), n2 = noiseTile(nominal * 0.22, 2)
       for (let py = y0; py <= y1; py++)
         for (let px = x0; px <= x1; px++) {
           const i = py * W + px, l = (py - y0) * bw + (px - x0)
@@ -434,21 +434,23 @@ export class StrokeBuffer {
           if (a > ab) dens[l] *= 1 + m.bleed * 2 * (a - ab)
           // feathering out, unevenly: the paper takes the water in some places more than others
           const ti = (py & TILE_MASK) * TILE + (px & TILE_MASK)
-          const nz = n1[ti] * 0.7 + n2[ti] * 0.3
-          const feather = clamp01(ab * (0.5 + 1.3 * nz) * 1.2) * reach
+          // a smooth, wet halo (no fine grit: that reads as dry pigment)
+          const nz = n1[ti] * 0.75 + n2[ti] * 0.25
+          const feather = clamp01(ab * (0.55 + 0.9 * nz)) * reach * 0.8
           if (feather > a) A[i] = feather
         }
     }
     if (m.gran > 0) {
-      const cell = 3 * this.ctx.scale
-      const n1 = noiseTile(cell, 3), n2 = noiseTile(cell * 2.6, 4), g = grit()
+      const cell = 4 * this.ctx.scale
+      const n1 = noiseTile(cell, 3), n2 = noiseTile(cell * 2.5, 4)
       for (let py = y0; py <= y1; py++)
         for (let px = x0; px <= x1; px++) {
           const a = A[py * W + px]
           if (a <= 0) continue
           const ti = (py & TILE_MASK) * TILE + (px & TILE_MASK)
-          const dip = 0.5 - (n1[ti] * 0.5 + n2[ti] * 0.3 + g[ti] * 0.2) // > 0 in the dips, where pigment settles
-          dens[(py - y0) * bw + (px - x0)] *= Math.max(0, 1 + m.gran * 2.8 * dip * (1.2 - 0.6 * a))
+          // soft pigment clumps in the paper's dips (smooth, so the wash still looks wet)
+          const dip = 0.5 - (n1[ti] * 0.6 + n2[ti] * 0.4)
+          dens[(py - y0) * bw + (px - x0)] *= Math.max(0, 1 + m.gran * 2 * dip * (1.2 - 0.6 * a))
         }
     }
     for (const bl of this.bloomList) {
@@ -620,13 +622,6 @@ function noiseTile(cell: number, seed: number): Float32Array {
   }
   tiles.set(key, t)
   return t
-}
-
-/** A little per-pixel grit, as a seamless tile. */
-let gritTile: Float32Array | null = null
-function grit(): Float32Array {
-  if (!gritTile) { gritTile = new Float32Array(TILE * TILE); for (let k = 0; k < TILE * TILE; k++) gritTile[k] = hash01((k & TILE_MASK) * 1.31 + (k >> 9) * 7.77) }
-  return gritTile
 }
 
 /** Render dabs as one finished stroke onto the canvas. */
