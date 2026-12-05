@@ -2,6 +2,20 @@
 
 Newest at the top. Each entry: date, done, next, blockers, spec status.
 
+## 2026-12-05 (spec 007: true to the tool)
+
+- **Done:** Spec 007 (decision 0029). Every material but Texture has a grade axis (Pencil
+  4H-8B, vine-compressed charcoal, fine liner-brush pen...); each round leads with two cards
+  built true to the tool at two grades, placed in the left column and labelled with the grade.
+  Pencil got a fine subtract-mode paper tooth (it looked like ink in the cards). Round tests
+  now expect the two true cards; new `tests/truetool.test.ts`; e2e picks right-hand Pencil cards
+  for 4 rounds and checks the left column still says Pencil. 108 unit tests, e2e passes (the
+  texture-speed test failed once under CPU contention, passes on a rerun).
+- **Next:** The user judges the true cards. Spray's airbrush end looks clumpy rather than fine
+  (worth a look); a very large picked size makes a wide "pencil" (size follows your pick, ×2 max).
+- **Blockers:** None.
+- **Spec status:** 006 done, 007 done.
+
 ## 2026-12-05 (spec 006: Marker and richer watercolour)
 
 - **Done:** Looked at the Creative Market Procreate bestsellers (the page itself is behind a
