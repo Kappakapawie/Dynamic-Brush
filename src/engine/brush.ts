@@ -20,20 +20,21 @@ export const TIP_FORMS = ['round', 'ellipse', 'torn', 'bristly', 'grainy', 'splo
 /** Textures in groups: realistic cards lean to the real surfaces, fantasy cards to patterns and nature. */
 export const GRAIN_GROUPS = {
   paper: ['paper', 'watercolour', 'coldpress', 'laid', 'wrinkled', 'handmade', 'cardboard'],
-  fabric: ['canvas', 'burlap', 'fibre', 'linen', 'denim', 'felt', 'knit', 'mesh'],
-  natural: ['bark', 'wood', 'sand', 'cracked', 'sponge', 'leaf', 'grass', 'fur', 'cork', 'coral'],
-  mineral: ['stone', 'concrete', 'marble', 'granite', 'rust', 'terrazzo', 'plaster'],
+  fabric: ['canvas', 'burlap', 'fibre', 'linen', 'denim', 'felt', 'knit', 'mesh', 'rope'],
+  natural: ['bark', 'wood', 'sand', 'cracked', 'sponge', 'leaf', 'grass', 'fur', 'cork', 'coral', 'leaves', 'treerings'],
+  mineral: ['stone', 'concrete', 'marble', 'granite', 'rust', 'terrazzo', 'plaster', 'gravel'],
   pattern: ['crosshatch', 'hatching', 'stipple', 'halftone', 'woodcut', 'ripples', 'scales', 'honeycomb'],
-  built: ['brick', 'tiles', 'planks', 'diamondplate', 'chainlink', 'asphalt'],
+  built: ['brick', 'tiles', 'planks', 'diamondplate', 'chainlink', 'asphalt', 'tyre', 'peeling'],
   liquid: ['drips', 'bubbles', 'splatter', 'oilslick', 'raindrops', 'caustics'],
   wash: ['wash', 'wetinwet', 'backrun', 'tideline', 'pigment', 'salt'],
-  organic: ['skin', 'feathers', 'snakeskin', 'cells', 'lichen', 'fingerprint'],
+  organic: ['skin', 'feathers', 'snakeskin', 'cells', 'lichen', 'fingerprint', 'hair', 'fishscales'],
   cosmic: ['stars', 'nebula', 'crystals', 'glitch', 'circuit', 'runes'],
+  dream: ['aurora', 'wormhole', 'fractal', 'plasma', 'galaxy', 'lightning', 'iridescent', 'soundwaves', 'topo', 'moire', 'kaleidoscope', 'chrome'],
 } as const
 export const GRAIN_TYPES = Object.values(GRAIN_GROUPS).flat() as readonly string[]
-/** Real surfaces (paper, fabric, mineral, built, liquid, wash, organic) and the fancier rest (pattern, natural, cosmic). */
-export const REAL_GRAINS: readonly string[] = [...GRAIN_GROUPS.paper, ...GRAIN_GROUPS.fabric, ...GRAIN_GROUPS.mineral, ...GRAIN_GROUPS.built, ...GRAIN_GROUPS.liquid, ...GRAIN_GROUPS.wash, ...GRAIN_GROUPS.organic]
-export const FANCY_GRAINS: readonly string[] = [...GRAIN_GROUPS.pattern, ...GRAIN_GROUPS.natural, ...GRAIN_GROUPS.cosmic]
+/** Real: everything you find in the world (spec 008). Unreal: things not found in nature (graphic patterns, cosmic, dream). */
+export const REAL_GRAINS: readonly string[] = [...GRAIN_GROUPS.paper, ...GRAIN_GROUPS.fabric, ...GRAIN_GROUPS.natural, ...GRAIN_GROUPS.mineral, ...GRAIN_GROUPS.built, ...GRAIN_GROUPS.liquid, ...GRAIN_GROUPS.wash, ...GRAIN_GROUPS.organic]
+export const FANCY_GRAINS: readonly string[] = [...GRAIN_GROUPS.pattern, ...GRAIN_GROUPS.cosmic, ...GRAIN_GROUPS.dream]
 
 /** Plain names for the card labels. */
 export const GRAIN_NAMES: Record<string, string> = {
@@ -50,6 +51,9 @@ export const GRAIN_NAMES: Record<string, string> = {
   wash: 'flat wash', wetinwet: 'wet-in-wet', backrun: 'backrun', tideline: 'tide line', pigment: 'pigment clumps', salt: 'salt burst',
   skin: 'skin', feathers: 'feathers', snakeskin: 'snakeskin', cells: 'cells', lichen: 'lichen', fingerprint: 'fingerprint',
   stars: 'stars', nebula: 'nebula', crystals: 'crystals', glitch: 'glitch', circuit: 'circuit board', runes: 'runes',
+  tyre: 'tyre tracks', hair: 'hair', leaves: 'fallen leaves', gravel: 'gravel', rope: 'rope', fishscales: 'fish scales', treerings: 'tree rings', peeling: 'peeling paint',
+  aurora: 'aurora', wormhole: 'wormhole', fractal: 'fractal', plasma: 'plasma', galaxy: 'spiral galaxy', lightning: 'lightning', iridescent: 'iridescent film',
+  soundwaves: 'sound waves', topo: 'topographic', moire: 'moiré', kaleidoscope: 'kaleidoscope', chrome: 'liquid chrome',
 }
 const TIP_NAMES: Record<string, string> = { round: 'Round', ellipse: 'Oval', torn: 'Torn', bristly: 'Bristle', grainy: 'Grainy', splotch: 'Blotchy' }
 

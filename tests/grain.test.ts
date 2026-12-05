@@ -3,7 +3,7 @@ import { GRAIN_TYPES } from '../src/engine/brush'
 import { makeGrain } from '../src/engine/grain'
 
 const N = 128
-describe('textures (spec 004: 70 of them in 10 groups)', () => {
+describe('textures (spec 004: 90 of them in 11 groups)', () => {
   const tiles = GRAIN_TYPES.map((type) => ({ type, m: makeGrain({ type, seed: 7 }) }))
 
   it('every texture tiles seamlessly (the wrap seam is no bigger jump than one inside the tile)', () => {

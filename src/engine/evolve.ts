@@ -105,6 +105,10 @@ export type PlanSlot = {
   heat?: number
   /** Build this card true to the tool (spec 007): the material's grades, not a mutation. */
   trueTool?: boolean
+  /** Keep the picked card's texture (the close card): every other card gets a new one (spec 008). */
+  keepTexture?: boolean
+  /** Give this card a new texture even though its other changes are elsewhere (an experiment card). */
+  newTexture?: boolean
 }
 
 /** Rounds until the middle and fantasy columns may go all the way (the user: "too extreme too quickly"). */
@@ -135,6 +139,7 @@ export function fantasyScore(b: Brush): number {
   f += num(b, 'opacityJitter') * 0.3 + num(b, 'flowJitter') * 0.2
   // a texture that isn't the tool's own leans right; a pattern or cosmic one more so
   if (foreignTexture(b)) f += FANCY_GRAINS.includes(b.grainType as string) ? 0.4 : 0.2
+  if (unrealTexture(b)) f += 0.4
   return f
 }
 
@@ -177,24 +182,58 @@ function gradeFor(parent: Brush, idx: number, r: Rng): number {
 /** Does the brush use a texture that isn't its tool's own? */
 const foreignTexture = (b: Brush) => { const own = ownTextures(b); return !!(b.grainOn && own && !own.includes(b.grainType as string)) }
 
+/** A Texture-material card whose texture is unreal (not found in nature) leans right. */
+const unrealTexture = (b: Brush) => b.material === 'texture' && !!b.grainOn && FANCY_GRAINS.includes(b.grainType as string)
+
 /**
- * Textures run from the tool's own (left) to others (right): realistic cards always use one of
- * the material's own textures; fantasy cards mostly leave them for other surfaces and patterns
- * (real ones first, anything once the round is hot). In between leans to the own textures in
- * early rounds and is free later.
+ * The textures a card may take, by column (decision 0027, spec 008). A tool with its own
+ * textures: realistic cards use them; fantasy cards mostly leave them (real surfaces first,
+ * anything once the round is hot); in between leans to them in early rounds. The Texture
+ * material: realistic cards are real surfaces, fantasy cards unreal ones.
  */
-function textureByColumn(c: Brush, mood: Mood | undefined, genes: Gene[], r: Rng, heat: number) {
+function texturePool(c: Brush, mood: Mood | undefined, r: Rng, heat: number): readonly string[] {
   const own = ownTextures(c)
-  if (!own || !genes.some((g) => g.id === 'grainType')) return
-  const mine = own.includes(c.grainType as string)
-  // realistic: one of the tool's own textures, and now and then a different one of them
-  if (mood === 'real' && c.grainOn && (!mine || r.next() < 0.5)) c.grainType = r.pick(own.filter((t) => t !== c.grainType))
-  // in between: early rounds still lean to the tool's own textures, later ones are free
-  if (mood === 'mid' && c.grainOn && !mine && r.next() < 0.6 * (1 - heat)) c.grainType = r.pick(own)
-  if (mood === 'fantasy' && mine && r.next() < 0.25 + 0.45 * heat) {
-    if (genes.some((g) => g.id === 'grainOn')) c.grainOn = true
-    const pool = (heat < 0.5 ? REAL_GRAINS : GRAIN_TYPES).filter((t) => !own.includes(t))
-    c.grainType = r.pick(pool)
+  if (own) {
+    const others = (heat < 0.5 ? REAL_GRAINS : GRAIN_TYPES).filter((t) => !own.includes(t))
+    if (mood === 'real') return own
+    if (mood === 'mid') return r.next() < 0.6 * (1 - heat) ? own : others
+    if (mood === 'fantasy') return r.next() < 0.25 + 0.45 * heat ? others : own
+    return GRAIN_TYPES
+  }
+  if (c.material === 'texture') {
+    if (mood === 'real') return REAL_GRAINS
+    if (mood === 'fantasy') return FANCY_GRAINS
+    return heat < 0.5 ? REAL_GRAINS : GRAIN_TYPES
+  }
+  return GRAIN_TYPES
+}
+
+/**
+ * Always a new texture (spec 008): a card takes a texture from its column's pool that no card
+ * before it in this round shows (nor the card you picked); only if the pool has none left may
+ * it repeat one, never the picked card's.
+ */
+function freshTexture(c: Brush, mood: Mood | undefined, genes: Gene[], r: Rng, heat: number, used: ReadonlySet<string>, picked: string, force = false) {
+  if (!force && !genes.some((g) => g.id === 'grainType')) return
+  const pool = texturePool(c, mood, r, heat)
+  let fresh = pool.filter((t) => !used.has(t))
+  if (!fresh.length) fresh = pool.filter((t) => t !== picked)
+  if (!fresh.length) return
+  if (!fresh.includes(c.grainType as string)) c.grainType = r.pick(fresh)
+  if (mood === 'fantasy' && (force || genes.some((g) => g.id === 'grainOn')) && !(ownTextures(c) ?? []).includes(c.grainType as string)) c.grainOn = true
+}
+
+/**
+ * The Texture material is all about the texture (spec 008): its tip, colour and motion move
+ * only a little (a third of the way), while the texture explores freely.
+ */
+function textureFirst(c: Brush, parent: Brush, genes: Gene[], r: Rng) {
+  if (c.material !== 'texture') return
+  for (const g of genes) {
+    if (g.step === 'grain') continue
+    const a = parent[g.id], b = c[g.id]
+    if (typeof a === 'number' && typeof b === 'number') c[g.id] = clampGene(g, a + (b - a) * 0.35)
+    else if (r.next() < 0.65) c[g.id] = a
   }
 }
 
@@ -400,6 +439,9 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
   const genes = steps.flatMap((st) => genesOf(st)).filter((g) => !locks.has(g.id))
   const nudge = combineNudges(opts.nudge)
   const out: Brush[] = [{ ...parents[0] }]
+  // spec 008: every card shows a texture no card before it shows (unless fine-tuning or kept)
+  const picked = parents[0].grainType as string
+  const usedTex = new Set<string>([picked])
   const looks = opts.look ? [opts.look(out[0])] : null
   // a parent that barely paints: the new cards grow from a repaired copy (card 0 stays as it is)
   if (looks && opts.look && inkOf(looks[0]) < MIN_INK) {
@@ -444,6 +486,7 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
           const sl = opts.look!(strong)
           if (inkOf(sl) > inkOf(cLook)) { c = strong; cLook = sl }
         }
+        if (!opts.fine && c.grainOn) { freshTexture(c, 'real', slotGenes, r, 1, usedTex, picked); if (opts.look) cLook = opts.look(c) }
         let d = Math.min(...out.map((o, j) => (looks && cLook ? pixelDistance(looks[j], cLook) : distance(o, c, genes))))
         if (cLook && inkOf(cLook) < minInk) d = -0.5
         if (d > bestD) { best = c; bestD = d; bestLook = cLook }
@@ -460,7 +503,9 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
       else if (slot?.mood === 'fantasy') { tame(c, slotGenes, 0.35 + 0.65 * heat); craze(c, slotGenes, r, heat) }
       for (const id of slot?.enable ?? []) if (slotGenes.some((g) => g.id === id)) c[id] = true
       anchor(c) // the material's signature always wins: an ink brush stays ink (spec 004)
-      textureByColumn(c, slot?.mood, slotGenes, r, heat)
+      if (opts.fine) c.grainType = parents[0].grainType // fine-tuning keeps your texture (spec 008)
+      if (!opts.fine && !slot?.keepTexture && !locks.has('grainType')) freshTexture(c, slot?.mood, slotGenes, r, heat, usedTex, picked, !!slot?.newTexture)
+      textureFirst(c, parents[0], slotGenes, r)
       const cLook = opts.look?.(c)
       let d = Math.min(...out.map((o, j) => (looks && cLook ? pixelDistance(looks[j], cLook) : distance(o, c, slotGenes))))
       if (opts.lively && cLook) d += liveliness(cLook) * LIVELY_WEIGHT
@@ -486,6 +531,7 @@ export function breed(parents: Brush[], opts: BreedOptions, seed: number): Brush
       best![g.id] = g.kind === 'bool' ? !best![g.id] : reroll(g, r)
       anchor(best!)
     }
+    usedTex.add(best!.grainType as string)
     out.push(best!)
   }
   return out
@@ -622,7 +668,7 @@ export function exploreRound(parents: Brush[], kept: readonly string[], seed: nu
   if ((opts.depth ?? WILD_ROUNDS) < WILD_ROUNDS && heart.length === 0) {
     while (plan.length < slots) wild('All new')
   } else {
-    plan.push({ steps: [], genes: heart.length ? allFree : free.length ? free : allFree, strength: 0.25 })
+    plan.push({ steps: [], genes: heart.length ? allFree : free.length ? free : allFree, strength: 0.25, keepTexture: true })
     tags.push(heart.length ? 'Closer to ♥' : 'A little different')
     // per-card experiments; "style" (colour + flow) first, it gave the user's favourite rounds
     const rest: Anchor[] = (['colour', 'shape', 'texture', 'motion', 'flow'] as Anchor[]).sort(() => r.next() - 0.5)
@@ -632,7 +678,8 @@ export function exploreRound(parents: Brush[], kept: readonly string[], seed: nu
       // a card whose anchor is entirely free still keeps it; skip if nothing would change
       if (vary.length === 0) continue
       const enable = vary.includes('colorOn') && a !== 'style' && a !== 'colour' ? ['colorOn'] : []
-      plan.push({ steps: [], genes: vary, strength: WILD, enable })
+      // spec 008: an experiment card gets a new texture too, unless texture is what it keeps
+      plan.push({ steps: [], genes: vary, strength: WILD, enable, newTexture: a !== 'texture' && free.includes('grainType') })
       tags.push(`Your ${ANCHOR_LABEL[a]} · ${says(vary)}`)
     }
     while (plan.length < slots) wild(heart.length ? 'New around ♥' : 'All new')
@@ -664,8 +711,8 @@ export const COLUMN_ORDER = [3, 6, 1, 4, 7, 2, 5, 8]
 export function placeByFantasy(brushes: Brush[], tags: (string | null)[]): { brushes: Brush[]; tags: (string | null)[] } {
   if (brushes.length !== 9) return { brushes, tags }
   // true-to-the-tool cards always sit in the realistic (left) column; a texture that isn't the
-  // tool's own never does
-  const order = brushes.slice(1).map((b, k) => ({ b, t: tags[k + 1], f: fantasyScore(b) + (foreignTexture(b) ? 2 : 0) - (typeof b.grade === 'number' ? 100 : 0) })).sort((a, b) => a.f - b.f)
+  // tool's own (or, for the Texture material, an unreal one) never does
+  const order = brushes.slice(1).map((b, k) => ({ b, t: tags[k + 1], f: fantasyScore(b) + (foreignTexture(b) || unrealTexture(b) ? 2 : 0) - (typeof b.grade === 'number' ? 100 : 0) })).sort((a, b) => a.f - b.f)
   const outB = [brushes[0]], outT: (string | null)[] = [tags[0]]
   order.forEach((x, k) => { outB[COLUMN_ORDER[k]] = x.b; outT[COLUMN_ORDER[k]] = x.t })
   return { brushes: outB, tags: outT }

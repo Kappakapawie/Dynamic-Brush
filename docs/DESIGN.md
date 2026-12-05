@@ -90,6 +90,16 @@ spray, canvas for oil, the wash group for watercolour...). Realistic (left) card
 one of them; fantasy (right) cards mostly explore other textures; a card with a foreign texture
 is always placed right of the tool's own (decision 0027). `tools/material-sheet.ts` writes a test sheet to judge every material by eye.
 
+**Real and unreal textures (spec 008, decision 0030).** 90 textures in eleven groups. Real
+(`REAL_GRAINS`): paper, fabric, natural, mineral, built, liquid, wash, organic; 47 of them are
+CC0 photo scans (`SCANS` in `src/engine/scans.ts`, built by `tools/build-scans.py`; credits in
+`docs/TEXTURE_CREDITS.md`), turned, mirrored and shifted by the texture's variation setting.
+Unreal (`FANCY_GRAINS`): pattern, cosmic and dream, all generated. The Texture material puts
+real textures on the left and unreal ones on the right; its other settings move a third as
+far. **Always new:** each card takes a texture from its column's pool that the picked card and
+no earlier card in the round shows (`freshTexture`); the close card, "Your texture" cards, a
+kept or locked texture and Fine-tune keep yours.
+
 **True to the tool (spec 007).** Every material except Texture has a **grade axis**
 (`grades`: two ends interpolated by a grade 0..1, plus names): Pencil 4H → 8B, vine →
 compressed charcoal, hard → soft pastel, fine liner → brush pen, scratchy → loaded dry

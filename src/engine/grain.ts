@@ -1,6 +1,7 @@
 import { type Brush, n, on, s } from './brush'
 import { makeMask, type Mask } from './mask'
 import { fbm, valueNoise, worley } from './noise'
+import { SCAN_RES, SCANS } from './scans'
 
 export const GRAIN_RES = 128
 
@@ -70,7 +71,41 @@ function segDist(px: number, py: number, ax: number, ay: number, bx: number, by:
   return Math.hypot(px - ax - vx * t, py - ay - vy * t)
 }
 
+const ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+const scanCache = new Map<string, Float32Array>()
+
+/**
+ * A real texture from a photo scan (spec 008). The variation turns, mirrors and shifts the
+ * scan (all of which keep it seamless); smaller tiles average whole blocks of it.
+ */
+function scanGrain(type: string, seed: number, N: number): Mask {
+  let px = scanCache.get(type)
+  if (!px) {
+    const src = SCANS[type]
+    px = new Float32Array(SCAN_RES * SCAN_RES)
+    for (let i = 0; i < px.length; i++) px[i] = ALPHA.indexOf(src[i]) / 63
+    scanCache.set(type, px)
+  }
+  const S = SCAN_RES, h = Math.abs(Math.floor(seed)) >>> 0
+  const turn = h % 8, ox = (h >>> 3) % S, oy = (h >>> 10) % S
+  const at = (x: number, y: number) => {
+    let u = x, v = y
+    if (turn & 1) u = S - 1 - u
+    if (turn & 2) v = S - 1 - v
+    if (turn & 4) [u, v] = [v, u]
+    return px![((v + oy) % S) * S + ((u + ox) % S)]
+  }
+  const m = makeMask(N, N), k = Math.max(1, Math.round(S / N))
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let sum = 0
+    for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) sum += at((x * k + i) % S, (y * k + j) % S)
+    m.data[y * N + x] = sum / (k * k)
+  }
+  return m
+}
+
 function buildGrain(r: GrainRecipe, N: number): Mask {
+  if (SCANS[r.type]) return scanGrain(r.type, r.seed, N)
   const m = makeMask(N, N)
   const seed = r.seed * 104729 + 3
   const memo = new Map<number, number[][]>() // per-cell shapes worked out once per tile
@@ -81,66 +116,6 @@ function buildGrain(r: GrainRecipe, N: number): Mask {
       const v = iy / N
       let val: number
       switch (r.type) {
-        case 'watercolour': {
-          // cold-press paper: soft rounded bumps plus fine tooth
-          const c = worley(seed, u * 12, v * 12, 12)
-          val = (1 - Math.min(1, c.f1 * 1.3)) * 0.55 + fbm(seed + 1, u * 16, v * 16, 3, 16) * 0.3 + fbm(seed + 2, u * 64, v * 64, 1, 64) * 0.15
-          break
-        }
-        case 'burlap': {
-          // coarse over-under weave of uneven threads
-          const K = 16
-          const fu = (u * K) % 1, fv = (v * K) % 1
-          const over = (Math.floor(u * K) + Math.floor(v * K)) % 2 === 0
-          const thread = over ? Math.sin(Math.PI * fv) : Math.sin(Math.PI * fu)
-          const along = over ? Math.sin(Math.PI * fu) ** 0.3 : Math.sin(Math.PI * fv) ** 0.3
-          val = thread * along * (0.7 + 0.3 * fbm(seed, u * 32, v * 32, 2, 32)) + fbm(seed + 3, u * 64, v * 64, 1, 64) * 0.15
-          break
-        }
-        case 'cardboard': {
-          // corrugated ridges under a speckled fibre surface
-          const ridge = 0.5 + 0.5 * Math.sin(v * Math.PI * 2 * 10)
-          const speck = fbm(seed + 1, u * 64, v * 64, 1, 64) > 0.72 ? 0.25 : 0
-          val = ridge * 0.45 + fbm(seed, u * 32, v * 4, 3, 4) * 0.4 + 0.15 - speck
-          break
-        }
-        case 'bark': {
-          // vertical plates split by deep, wandering cracks (seamless: every part repeats with the tile)
-          const wob = fbm(seed + 5, u * 4, v * 4, 3, 4) * 0.8
-          const cu = u * 6 + wob
-          const col = ((Math.floor(cu) % 6) + 6) % 6
-          const x = ((cu % 1) + 1) % 1
-          const y = (v * 3 + valueNoise(seed + 6, col, 0, 6) * 3) % 1
-          const crack = Math.min(1, Math.min(x, 1 - x) * 9) * Math.min(1, Math.min(y, 1 - y) * 14)
-          val = crack * (0.55 + 0.45 * fbm(seed + 1, u * 4, v * 32, 3, 4))
-          break
-        }
-        case 'wood': {
-          // growth rings with long fibres
-          const ring = (u * 6 + fbm(seed, u * 4, v * 4, 3, 4) * 2.5) % 1
-          val = 0.35 + 0.45 * Math.abs(Math.sin(ring * Math.PI)) ** 3 + fbm(seed + 1, u * 64, v * 8, 2, 8) * 0.2
-          break
-        }
-        case 'stone': {
-          // rounded pebbles with dark seams and a gritty face
-          const c = worley(seed, u * 6, v * 6, 6)
-          const dome = 1 - Math.min(1, c.f1 * 1.15)
-          const seam = Math.min(1, (c.f2 - c.f1) * 6)
-          val = (dome * 0.6 + 0.4) * seam * (0.7 + 0.3 * fbm(seed + 1, u * 32, v * 32, 2, 32))
-          break
-        }
-        case 'sand': {
-          const grit = fbm(seed, u * 64, v * 64, 2, 64)
-          val = grit * 0.7 + fbm(seed + 1, u * 8, v * 8, 2, 8) * 0.3 + (fbm(seed + 2, u * 64, v * 64, 1, 64) > 0.78 ? 0.3 : 0)
-          break
-        }
-        case 'cracked': {
-          // dry earth: flat plates, sharp cracks
-          const w = fbm(seed + 4, u * 4, v * 4, 2, 4) * 0.5
-          const c = worley(seed, u * 5 + w, v * 5 + w, 5)
-          val = (c.f2 - c.f1 < 0.06 ? 0.05 : 0.75) + fbm(seed + 1, u * 32, v * 32, 2, 32) * 0.25
-          break
-        }
         case 'crosshatch':
         case 'hatching': {
           // pen lines at 45 degrees (and -45 for crosshatch), slightly uneven
@@ -157,165 +132,6 @@ function buildGrain(r: GrainRecipe, N: number): Mask {
           const c = worley(seed, u * 20, v * 20, 20)
           const rad = 0.22 + 0.18 * fbm(seed + 1, u * 4, v * 4, 2, 4)
           val = c.f1 < rad ? 1 : Math.max(0, 1 - (c.f1 - rad) * 12)
-          break
-        }
-        case 'canvas': {
-          const weave = 0.5 + 0.25 * Math.sin(u * Math.PI * 2 * 24) * Math.sin(v * Math.PI * 2 * 24)
-          val = weave * 0.7 + fbm(seed, u * 32, v * 32, 2, 32) * 0.3
-          break
-        }
-        case 'sponge': {
-          const f = fbm(seed, u * 8, v * 8, 4, 8)
-          val = Math.min(1, Math.max(0, (f - 0.38) * 3.2))
-          break
-        }
-        case 'concrete': {
-          const big = fbm(seed, u * 4, v * 4, 3, 4)
-          const fine = fbm(seed + 1, u * 32, v * 32, 2, 32)
-          const pits = fbm(seed + 2, u * 16, v * 16, 2, 16) < 0.32 ? 0.15 : 1
-          val = (big * 0.5 + fine * 0.5) * pits
-          break
-        }
-        case 'fibre': {
-          val = fbm(seed, u * 4, v * 48, 3, 4)
-          val = val * 0.8 + fbm(seed + 1, u * 64, v * 64, 1, 64) * 0.2
-          break
-        }
-        case 'coldpress': {
-          // rough cold-press: big soft domes and a strong tooth
-          const c = worley(seed, u * 6, v * 6, 6)
-          val = (1 - Math.min(1, c.f1 * 1.1)) * 0.45 + fbm(seed + 1, u * 16, v * 16, 3, 16) * 0.35 + fbm(seed + 2, u * 64, v * 64, 1, 64) * 0.2
-          break
-        }
-        case 'laid': {
-          // laid paper: fine horizontal laid lines and a few vertical chain lines
-          const chain = Math.abs(((u * 4) % 1) - 0.5) > 0.46 ? -0.3 : 0
-          val = 0.5 + 0.22 * Math.sin(v * Math.PI * 2 * 40) + chain + fbm(seed, u * 16, v * 16, 3, 16) * 0.28
-          break
-        }
-        case 'wrinkled': {
-          // crumpled paper: sharp ridges and folds
-          const f = fbm(seed, u * 4, v * 4, 4, 4)
-          const ridge = 1 - Math.abs(f * 2 - 1)
-          val = ridge ** 2 * 0.75 + fbm(seed + 1, u * 32, v * 32, 2, 32) * 0.25
-          break
-        }
-        case 'handmade': {
-          // handmade paper: crossing fibres and flecks
-          const fib = Math.max(fbm(seed, u * 48, v * 4, 2, 4), fbm(seed + 1, u * 4, v * 48, 2, 4))
-          const c = worley(seed + 2, u * 16, v * 16, 16)
-          const fleck = c.f1 < 0.12 ? (valueNoise(seed + 3, Math.floor(u * 16), Math.floor(v * 16), 16) > 0.5 ? 0.35 : -0.35) : 0
-          val = fib * 0.6 + fbm(seed + 4, u * 16, v * 16, 3, 16) * 0.4 + fleck
-          break
-        }
-        case 'linen': {
-          // irregular plain weave with thick and thin threads (slubs)
-          const slubU = 0.6 + 0.4 * fbm(seed, u * 2, v * 32, 2, 2)
-          const slubV = 0.6 + 0.4 * fbm(seed + 1, u * 32, v * 2, 2, 2)
-          const hor = Math.abs(Math.sin(Math.PI * v * 32)) ** (1 / slubV)
-          const ver = Math.abs(Math.sin(Math.PI * u * 32)) ** (1 / slubU)
-          val = hor * 0.5 + ver * 0.5 + fbm(seed + 2, u * 64, v * 64, 1, 64) * 0.15
-          break
-        }
-        case 'denim': {
-          // twill: diagonal ribs over vertical threads
-          const t = u * 48 + v * 16
-          const rib = 1 - Math.abs(((t % 1) + 1) % 1 - 0.5) * 2
-          val = rib ** 1.5 * 0.65 + fbm(seed, u * 64, v * 4, 2, 4) * 0.35
-          break
-        }
-        case 'felt': {
-          // matted short hairs: fine ridged noise, low contrast
-          const f = fbm(seed, u * 32, v * 32, 3, 32)
-          val = 0.35 + (1 - Math.abs(f * 2 - 1)) * 0.4 + fbm(seed + 1, u * 8, v * 8, 2, 8) * 0.25
-          break
-        }
-        case 'knit': {
-          // rows of V-shaped stitches
-          const x = (u * 12) % 1 - 0.5
-          const y = (v * 16 + Math.abs(x) * 1.3) % 1
-          val = Math.sin(Math.PI * y) * (1 - Math.abs(x) * 1.2) * (0.8 + 0.2 * fbm(seed, u * 24, v * 24, 2, 24))
-          break
-        }
-        case 'mesh': {
-          // a net: thick cords on a square grid, knots where they cross, holes between
-          const cu = Math.abs(((u * 10) % 1) - 0.5), cv = Math.abs(((v * 10) % 1) - 0.5)
-          const cord = Math.max(cu > 0.38 ? 1 : 0, cv > 0.38 ? 1 : 0)
-          const knot = cu > 0.3 && cv > 0.3 ? 1 : 0
-          val = Math.max(cord * 0.8, knot) * (0.8 + 0.2 * fbm(seed, u * 32, v * 32, 2, 32))
-          break
-        }
-        case 'leaf': {
-          // leaf veins: raised main veins and a finer network between them
-          const c = worley(seed, u * 5, v * 5, 5)
-          const c2 = worley(seed + 1, u * 16, v * 16, 16)
-          const main = Math.max(0, 1 - (c.f2 - c.f1) * 14)
-          const fine = Math.max(0, 1 - (c2.f2 - c2.f1) * 10)
-          val = 0.25 + Math.max(main * 0.75, fine * 0.4) + fbm(seed + 2, u * 32, v * 32, 2, 32) * 0.1
-          break
-        }
-        case 'grass': {
-          // upright blades of different heights, swaying a little
-          const sway = fbm(seed, u * 4, v * 2, 2, 2) * 0.6
-          const cu = u * 24 + sway
-          const col = ((Math.floor(cu) % 24) + 24) % 24
-          const x = (cu % 1 + 1) % 1
-          const h = (v + valueNoise(seed + 1, col, 0, 24)) % 1
-          val = Math.max(0, 1 - Math.abs(x - 0.5) * (2 + 4 * (1 - h))) * (0.3 + 0.7 * h)
-          break
-        }
-        case 'fur': {
-          // flowing strands of hair
-          const t = u * 40 + fbm(seed, u * 3, v * 3, 3, 3) * 8
-          val = Math.abs(Math.sin(Math.PI * t)) ** 2 * (0.55 + 0.45 * fbm(seed + 1, u * 8, v * 48, 2, 8))
-          break
-        }
-        case 'cork': {
-          // pressed granules with dark pores
-          const c = worley(seed, u * 18, v * 18, 18)
-          const pore = fbm(seed + 2, u * 64, v * 64, 1, 64) < 0.25 ? -0.4 : 0
-          val = (1 - Math.min(1, c.f1)) * 0.55 + fbm(seed + 1, u * 24, v * 24, 2, 24) * 0.45 + pore
-          break
-        }
-        case 'coral': {
-          // foam: bubbles of two sizes with thin raised walls
-          const a = worley(seed, u * 8, v * 8, 8), b = worley(seed + 1, u * 20, v * 20, 20)
-          val = Math.max(1 - Math.min(1, (a.f2 - a.f1) * 6), 0.7 * (1 - Math.min(1, (b.f2 - b.f1) * 5)))
-          break
-        }
-        case 'marble': {
-          // light stone with thin dark veins
-          const t = u * 4 + v * 2 + fbm(seed, u * 4, v * 4, 4, 4) * 5
-          val = 0.9 - 0.75 * (1 - Math.abs(Math.sin(Math.PI * t))) ** 10 - fbm(seed + 1, u * 16, v * 16, 2, 16) * 0.1
-          break
-        }
-        case 'granite': {
-          // speckled crystals in three tones
-          const f = fbm(seed, u * 48, v * 48, 2, 48)
-          const c = worley(seed + 1, u * 24, v * 24, 24)
-          val = (f < 0.4 ? 0.15 : f < 0.6 ? 0.55 : 0.9) * 0.75 + (1 - Math.min(1, c.f1)) * 0.25
-          break
-        }
-        case 'rust': {
-          // blotchy corrosion patches with pits and flakes
-          const f = fbm(seed, u * 6, v * 6, 4, 6)
-          const patch = Math.min(1, Math.max(0, (f - 0.42) * 5))
-          const pit = fbm(seed + 1, u * 64, v * 64, 1, 64) > 0.72 ? 0.3 : 0
-          val = 0.3 + patch * 0.45 - pit + fbm(seed + 2, u * 32, v * 32, 2, 32) * 0.25
-          break
-        }
-        case 'terrazzo': {
-          // stone chips of different tones set in a smooth ground
-          const c = worley(seed, u * 7, v * 7, 7)
-          const chip = c.f1 < 0.2 + 0.15 * fbm(seed + 1, u * 7, v * 7, 1, 7)
-          val = chip ? 0.1 + 0.9 * fbm(seed + 2, u * 21, v * 21, 1, 21) : 0.6 + fbm(seed + 3, u * 32, v * 32, 2, 32) * 0.15
-          break
-        }
-        case 'plaster': {
-          // trowelled plaster: layered smooth sweeps with sharp edges
-          const f = fbm(seed, u * 3, v * 3, 3, 3) * 4
-          const step = f % 1
-          val = 0.35 + 0.4 * step ** 3 + fbm(seed + 1, u * 32, v * 32, 2, 32) * 0.25
           break
         }
         case 'halftone': {
@@ -368,57 +184,6 @@ function buildGrain(r: GrainRecipe, N: number): Mask {
           break
         }
         // --- built / urban ---
-        case 'brick': {
-          // running-bond bricks with sunken mortar and worn faces
-          const R = 8, C = 4
-          const j = Math.floor(v * R), y = (v * R) % 1
-          const x = (u * C + (j % 2) * 0.5) % 1, i = wrap(Math.floor(u * C + (j % 2) * 0.5), C)
-          const edge = Math.min(Math.min(x, 1 - x) * C * 3.2, Math.min(y, 1 - y) * R * 1.6)
-          val = smooth(0.15, 0.6, edge) * (0.65 + 0.2 * hash(seed, i, j) + 0.15 * fbm(seed, u * 32, v * 32, 2, 32))
-          break
-        }
-        case 'tiles': {
-          // square tiles with grout lines and a bevel, each tile its own tone
-          const G = 6, x = (u * G) % 1, y = (v * G) % 1
-          const e = Math.min(x, 1 - x, y, 1 - y)
-          val = smooth(0.03, 0.12, e) * (0.6 + 0.3 * hash(seed, Math.floor(u * G), Math.floor(v * G)) + 0.1 * smooth(0.12, 0.3, e))
-          break
-        }
-        case 'planks': {
-          // floor boards: grain along each board, staggered end joints
-          const R = 6, j = Math.floor(v * R), y = (v * R) % 1
-          const x = (u + hash(seed, j, 0)) % 1
-          const joint = Math.min(x, 1 - x) * 40
-          const grain = 0.5 + 0.5 * Math.sin((y * 9 + fbm(seed + j, u * 4, y * 2, 3, 4) * 3) * Math.PI * 2)
-          val = smooth(0.04, 0.14, Math.min(y, 1 - y)) * smooth(0, 1, joint) * (0.55 + 0.25 * grain + 0.2 * hash(seed, j, 3))
-          break
-        }
-        case 'diamondplate': {
-          // steel tread plate: raised lozenges in alternating directions
-          const G = 8, i = Math.floor(u * G), j = Math.floor(v * G)
-          const x = (u * G) % 1 - 0.5, y = (v * G) % 1 - 0.5
-          const s1 = (i + j) % 2 === 0 ? 1 : -1
-          const a = (x + s1 * y) * 0.707, b = (x - s1 * y) * 0.707
-          const lozenge = 1 - Math.hypot(a / 0.42, b / 0.15)
-          val = 0.3 + smooth(0, 0.35, lozenge) * 0.6 + fbm(seed, u * 64, v * 64, 1, 64) * 0.1
-          break
-        }
-        case 'chainlink': {
-          // diamond wire fence with over-under crossings
-          const K = 7
-          const a = ((u + v) * K) % 1, b = (((u - v) * K) % 1 + 1) % 1
-          const wa = 1 - Math.min(1, Math.abs(a - 0.5) * 9), wb = 1 - Math.min(1, Math.abs(b - 0.5) * 9)
-          val = Math.max(wa, wb * 0.8)
-          break
-        }
-        case 'asphalt': {
-          // tar with packed gravel and pits
-          const c = cells(seed, u, v, 26)
-          const pebble = smooth(0.15, 0.45, 0.5 - c.f1) * (0.5 + 0.5 * hash(seed, c.id, 0))
-          const pit = fbm(seed + 2, u * 64, v * 64, 1, 64) < 0.25 ? -0.3 : 0
-          val = 0.25 + pebble * 0.6 + fbm(seed + 1, u * 16, v * 16, 2, 16) * 0.2 + pit
-          break
-        }
         // --- liquid ---
         case 'drips': {
           // paint running down: columns of drips of different lengths with round heads
@@ -511,13 +276,6 @@ function buildGrain(r: GrainRecipe, N: number): Mask {
           break
         }
         // --- organic / creature ---
-        case 'skin': {
-          // soft skin: pores and fine criss-cross creases
-          const pore = 1 - smooth(0.66, 0.74, valueNoise(seed, u * 44, v * 44, 44))
-          const crease = Math.min(Math.abs(Math.sin((u + v + fbm(seed + 1, u * 4, v * 4, 2, 4) * 0.1) * Math.PI * 12)), Math.abs(Math.sin((u - v) * Math.PI * 10)))
-          val = 0.35 + 0.3 * pore + 0.2 * smooth(0, 0.25, crease) + fbm(seed + 2, u * 16, v * 16, 2, 16) * 0.15
-          break
-        }
         case 'feathers': {
           // overlapping rows of feathers with a shaft and chevron barbs
           const R = 5, C = 5
@@ -529,17 +287,6 @@ function buildGrain(r: GrainRecipe, N: number): Mask {
           val = shape * (0.35 + 0.5 * Math.max(barbs, shaft) + 0.15 * (1 - y)) + (1 - shape) * 0.1
           break
         }
-        case 'snakeskin': {
-          // diamond scales with dark seams and a tone pattern
-          const K = 9
-          const a = (u + v) * K, b = (u - v) * K
-          const fa = ((a % 1) + 1) % 1, fb = ((b % 1) + 1) % 1
-          const seam = Math.min(fa, 1 - fa, fb, 1 - fb)
-          const id = hash(seed, wrap(Math.floor(a), K), wrap(Math.floor(b), K))
-          const band = fbm(seed + 1, u * 3, v * 3, 2, 3)
-          val = smooth(0.02, 0.15, seam) * (0.35 + 0.35 * (band > 0.55 ? 1 : 0) + 0.3 * id)
-          break
-        }
         case 'cells': {
           // living cells under a microscope: walls and dark nuclei
           const c = cells(seed, u, v, 7, 0.8)
@@ -548,18 +295,28 @@ function buildGrain(r: GrainRecipe, N: number): Mask {
           val = 0.45 + 0.45 * wall - 0.4 * (1 - nucleus) + fbm(seed, u * 16, v * 16, 2, 16) * 0.1
           break
         }
-        case 'lichen': {
-          // crusty rosettes of lichen growing over rock
-          const patch = smooth(0.5, 0.56, fbm(seed, u * 5, v * 5, 4, 5))
-          const c = worley(seed + 1, u * 30, v * 30, 30)
-          const crust = 1 - Math.min(1, c.f1 * 1.4)
-          val = patch * (0.5 + 0.5 * crust) + (1 - patch) * 0.2 * fbm(seed + 2, u * 32, v * 32, 2, 32)
-          break
-        }
         case 'fingerprint': {
           // ridge whorls like a fingerprint
           const f = fbm(seed, u * 2, v * 2, 3, 2) * 1.2 + fbm(seed + 1, u * 4, v * 4, 2, 4) * 0.3
           val = 0.5 + 0.5 * Math.sin(f * Math.PI * 26)
+          break
+        }
+        // --- more real surfaces (spec 008) ---
+        case 'hair': {
+          // long, gently waving strands of hair
+          const phase = u * 48 + fbm(seed, u * 3, v * 3, 3, 3) * 5
+          const strand = 0.5 + 0.5 * Math.sin(Math.PI * 2 * phase)
+          val = strand ** 1.5 * (0.55 + 0.45 * fbm(seed + 1, u * 48, v * 4, 2, 4)) + fbm(seed + 2, u * 6, v * 6, 2, 6) * 0.2
+          break
+        }
+        case 'fishscales': {
+          // fish scales: overlapping rounded scales in offset rows, a sheen on each
+          const G = 10, j = Math.floor(v * G)
+          const x = u * G + (j % 2) * 0.5, cx = (x % 1) - 0.5, cy = (v * G) % 1
+          const d = Math.hypot(cx, cy * 0.9)
+          const d2 = Math.hypot(((x + 0.5) % 1) - 0.5, cy - 1)
+          const front = d2 < 0.62 ? d2 : d
+          val = (1 - smooth(0.5, 0.62, front)) * (0.4 + 0.5 * (1 - front)) + (1 - smooth(0, 0.05, Math.abs(front - 0.56))) * 0.25
           break
         }
         // --- fantasy / cosmic ---
@@ -625,6 +382,115 @@ function buildGrain(r: GrainRecipe, N: number): Mask {
           let d = 9
           for (const g of segs) d = Math.min(d, segDist(x, y, g[0], g[1], g[2], g[3]))
           val = 0.2 + 0.7 * (1 - smooth(0.03, 0.07, d)) + fbm(seed, u * 32, v * 32, 2, 32) * 0.1
+          break
+        }
+        // --- dream: spacey, made-up textures (spec 008) ---
+        case 'aurora': {
+          // aurora curtains: bright folded rays fading downward
+          const fold = fbm(seed + 1, u * 2, v * 2, 3, 2) * 4
+          const ray = (0.5 + 0.5 * Math.sin(Math.PI * 2 * (u * 6 + fold))) ** 3
+          val = ray * (0.35 + 0.65 * fbm(seed + 2, u * 24, v * 2, 2, 2)) * (0.6 + 0.4 * Math.sin(Math.PI * 2 * v) ** 2)
+          break
+        }
+        case 'wormhole': {
+          // a spiral tunnel sucking everything into its centre
+          const dx = ((u + 0.5) % 1) - 0.5, dy = ((v + 0.5) % 1) - 0.5
+          const r = Math.hypot(dx, dy) + 1e-4
+          const env = 1 - smooth(0.32, 0.5, r)
+          const swirl = 0.5 + 0.5 * Math.sin(Math.atan2(dy, dx) * 6 + Math.log(r) * 14)
+          val = env * swirl * (1 - Math.exp(-r * 25)) + (1 - env) * fbm(seed, u * 8, v * 8, 3, 8) * 0.5
+          break
+        }
+        case 'fractal': {
+          // a Julia set folded onto the tile: endless curling detail
+          // a triangle wave maps the tile onto the set mirrored, so it tiles
+          let zx = (1 - 4 * Math.abs(u - 0.5)) * 1.7, zy = (1 - 4 * Math.abs(v - 0.5)) * 1.0
+          const cr = -0.8 + hash(seed, 1, 2) * 0.08, ci = 0.156 + hash(seed, 3, 4) * 0.04
+          let k = 0
+          for (; k < 60 && zx * zx + zy * zy < 64; k++) { const t = zx * zx - zy * zy + cr; zy = 2 * zx * zy + ci; zx = t }
+          const nu = k >= 60 ? 60 : k + 1 - Math.log2(Math.log(Math.sqrt(zx * zx + zy * zy)))
+          val = k >= 60 ? 1 : (nu / 60) ** 0.6 * (0.8 + 0.2 * Math.sin(nu * 2))
+          break
+        }
+        case 'plasma': {
+          // electric plasma: interfering waves, bright and dark
+          const w = fbm(seed, u * 3, v * 3, 3, 3) * 6
+          const a = Math.sin(Math.PI * 2 * u * 3 + w) + Math.sin(Math.PI * 2 * v * 2 + w) + Math.sin(Math.PI * 2 * (u + v) * 2 + w * 0.5)
+          val = 0.5 + 0.5 * Math.sin(a * Math.PI)
+          break
+        }
+        case 'galaxy': {
+          // a spiral galaxy: two arms around a bright core, in a field of stars
+          const dx = u - 0.5, dy = v - 0.5
+          const r = Math.hypot(dx, dy) + 1e-4
+          const dust = fbm(seed + 1, u * 8, v * 8, 3, 8)
+          const arms = (0.5 + 0.5 * Math.cos(2 * Math.atan2(dy, dx) - Math.log(r) * 5 + dust * 1.5)) ** 3
+          const disc = Math.exp(-r * 6) * (1 - smooth(0.38, 0.48, r))
+          const c = cells(seed, u, v, 20)
+          const star = Math.exp(-(c.f1 * c.f1) / 0.004) * hash(seed, c.id, 5) ** 2
+          val = Math.min(1, disc * (0.25 + arms) * 1.6 + Math.exp(-r * 40) + star * 0.7)
+          break
+        }
+        case 'lightning': {
+          // forked lightning bolts with a glow
+          let g = 0
+          for (let k = 0; k < 4; k++) {
+            const x = (k + 0.5) / 4 + (fbm(seed + k * 11, v * 8, k * 3, 3, 8) - 0.5) * 0.35
+            let d = Math.abs(u - x); d = Math.min(d, 1 - d)
+            const fork = (fbm(seed + k * 13, v * 4, k, 2, 4) - 0.5) * 0.3 * smooth(0.3, 0.7, (v * 2 + k * 0.3) % 1)
+            let d2 = Math.abs(u - x - fork); d2 = Math.min(d2, 1 - d2)
+            g = Math.max(g, Math.exp(-d * 90) + Math.exp(-d * 14) * 0.3, Math.exp(-d2 * 140) * 0.7)
+          }
+          val = Math.min(1, g)
+          break
+        }
+        case 'iridescent': {
+          // a holographic film: fine diagonal rainbow bands that shimmer and bend
+          const w = fbm(seed, u * 3, v * 3, 3, 3) * 5
+          const bands = 0.5 + 0.5 * Math.sin(Math.PI * 2 * (u * 8 + v * 8) + w)
+          const fine = 0.5 + 0.5 * Math.sin(Math.PI * 2 * (u * 24 - v * 24) + w * 2)
+          val = bands * 0.7 + fine * bands * 0.3
+          break
+        }
+        case 'soundwaves': {
+          // rows of sound waves drawn as equaliser bars
+          const K = 5, j = Math.floor(v * K), y = (v * K) % 1
+          const amp = 0.08 + 0.9 * fbm(seed + j * 7, u * 16, j, 2, 16) ** 1.5
+          const bar = (u * 96) % 1 < 0.55 ? 1 : 0
+          val = 0.15 + 0.75 * bar * (1 - smooth(amp * 0.45, amp * 0.45 + 0.03, Math.abs(y - 0.5)))
+          break
+        }
+        case 'topo': {
+          // topographic map: thin contour lines on flat ground, every fifth one bold
+          const h = (fbm(seed, u * 2, v * 2, 3, 2) * 0.8 + fbm(seed + 1, u * 4, v * 4, 2, 4) * 0.2) * 10
+          const f = h % 1, d = Math.min(f, 1 - f)
+          const bold = Math.round(h) % 5 === 0
+          val = 0.85 - 0.7 * (1 - smooth(bold ? 0.04 : 0.015, bold ? 0.07 : 0.035, d)) + h * 0.01
+          break
+        }
+        case 'moire': {
+          // moiré: two fine line gratings at a slight angle beating against each other
+          const a = 0.5 + 0.5 * Math.sin(Math.PI * 2 * u * 40)
+          const b = 0.5 + 0.5 * Math.sin(Math.PI * 2 * (u * 40 + v * 3))
+          const c2 = 0.5 + 0.5 * Math.sin(Math.PI * 2 * (v * 40 + u * 2))
+          val = a * b * 0.7 + c2 * 0.3
+          break
+        }
+        case 'kaleidoscope': {
+          // a kaleidoscope: a noise pattern mirrored into six-fold stars
+          const x = Math.abs(((u * 2) % 1) - 0.5), y = Math.abs(((v * 2) % 1) - 0.5)
+          const r = Math.hypot(x, y), seg = Math.PI / 6
+          let a = Math.atan2(y, x) % (2 * seg)
+          a = Math.abs(a - seg)
+          const px = r * Math.cos(a), py = r * Math.sin(a)
+          val = fbm(seed, px * 9 + 3, py * 9 + 3, 4) ** 1.5 + (1 - smooth(0, 0.02, Math.abs(r - 0.35))) * 0.4
+          break
+        }
+        case 'chrome': {
+          // liquid chrome: melted metal with sharp, mirror-like reflections
+          const h = fbm(seed, u * 3, v * 3, 3, 3)
+          const s = 0.5 + 0.5 * Math.sin(h * Math.PI * 9 + fbm(seed + 1, u * 2, v * 2, 2, 2) * 4)
+          val = s ** 4 * 0.85 + h * 0.15
           break
         }
         default: {
