@@ -32,7 +32,7 @@ A1. **Two texture worlds.**
    - **Unreal** (`FANCY_GRAINS`): things not found in nature: cosmic, the graphic patterns, and
      a new **dream** group of spacey textures: **aurora, wormhole, fractal, plasma, galaxy
      spiral, lightning, iridescent film, sound waves, topographic contours, moiré, kaleidoscope,
-     liquid chrome**. (82 → about 90 textures.)
+     liquid chrome**. (70 → 90 textures.)
 A2. **The Texture material is all about the texture.** Left (realistic) cards: always a real
    texture. In between: real early, then either. Right (fantasy) cards: always an unreal one
    (or, with mixing, a mix with at least one unreal texture). The tip, colour and motion of a
