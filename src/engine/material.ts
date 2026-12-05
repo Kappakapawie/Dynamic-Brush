@@ -43,59 +43,73 @@ export const MATERIALS: Material[] = [
   },
   {
     id: 'pencil', name: 'Pencil', hint: 'A hard, fine point that shows the paper tooth and darkens with pressure',
+    // spec 009, from real graphite: the paper's tooth decides where graphite lands. Light pressure
+    // touches only the tops of the tooth (scattered fine specks), heavy pressure fills the dips
+    // too (a solid core). Each dab is textured in Height mode, so the flow (pressure) sets how far
+    // into the dips it reaches; the tooth is fixed to the paper, so overlapping strokes share pits.
     grades: {
       ends: [
-        // graphite catches only the tops of the paper tooth: a fine paper texture, subtracted
-        { size: 5, tipHardness: 0.95, tipRoughness: 0.1, tipPorosity: 0.25, flow: 0.45, opacity: 0.75, grainMode: 'subtract', grainDepth: 0.95, grainScale: 0.3 },
-        { size: 10, tipHardness: 0.55, tipRoughness: 0.3, tipPorosity: 0.05, flow: 1, opacity: 1, grainMode: 'subtract', grainDepth: 0.8, grainScale: 0.4 },
+        // hard: fine tooth, light grey, never quite fills; soft: bigger flecks, darker, fills sooner
+        { size: 6, flow: 0.75, opacity: 0.7, minFlow: 0.5, grainScale: 0.15, tipRoughness: 0.8 },
+        { size: 10, flow: 0.95, opacity: 1, minFlow: 0.55, grainScale: 0.3, tipRoughness: 0.65 },
       ],
       names: ['Pencil 4H', 'Pencil 2H', 'Pencil HB', 'Pencil 2B', 'Pencil 4B', 'Pencil 6B', 'Pencil 8B'],
     },
-    textures: ['paper', 'coldpress', 'laid', 'handmade', 'wrinkled'],
+    textures: ['tooth', 'coldtooth', 'laidtooth', 'roughtooth'],
     genes: {
-      tipForm: 'grainy', tipHardness: 0.85, tipRoughness: 0.15, tipPorosity: 0.15, tipDetail: 7, spacing: 0.08, size: 8,
-      grainOn: true, grainType: 'paper', grainMode: 'subtract', grainDepth: 0.85, grainScale: 0.35, opacityControl: 'pressure', flow: 0.8,
+      tipForm: 'round', tipHardness: 0.9, tipRoughness: 0.8, tipPorosity: 0, spacing: 0.25, angleJitter: 1, size: 8,
+      minDiameter: 0.75, sizeControl: 'pressure', opacityControl: 'off', flowControl: 'pressure', flow: 0.85, minFlow: 0.5,
+      grainOn: true, grainType: 'tooth', grainEachTip: true, grainMode: 'height', grainDepth: 1, grainScale: 0.18,
     },
     signature: {
-      tipForm: ['grainy'], tipHardness: [0.75, 0.95], grainOn: true, grainDepth: [0.5, 1],
-      opacityControl: ['pressure'], scatter: [0, 0.1], count: [1, 1], wetEdges: false, spacing: [0.02, 0.2], wetness: [0, 0],
+      tipForm: ['round'], tipHardness: [0.8, 1], tipRoughness: [0.5, 1], tipPorosity: [0, 0.1], grainOn: true, grainEachTip: true,
+      grainMode: ['height', 'linearHeight'], grainDepth: [0.85, 1], grainScale: [0.15, 0.4], flow: [0.65, 1], flowControl: ['pressure'],
+      minFlow: [0.4, 0.7], opacityControl: ['off'], scatter: [0, 0.1], count: [1, 1], spacing: [0.15, 0.3], dualOn: false,
+      wetEdges: false, wetness: [0, 0],
     },
   },
   {
     id: 'charcoal', name: 'Charcoal', hint: 'Soft, dark and grainy; deep paper texture, darker with pressure',
+    // spec 009: charcoal grains are bigger and softer than graphite: a grainy tip, a coarser
+    // tooth, and the same pressure-into-the-dips response (Height mode, texture each tip)
     grades: {
       ends: [
-        { size: 14, flow: 0.5, opacity: 0.7, tipHardness: 0.4, tipPorosity: 0.5, grainDepth: 0.9 },
-        { size: 18, flow: 0.9, opacity: 1, tipHardness: 0.6, tipPorosity: 0.2, grainDepth: 0.6 },
+        { size: 14, flow: 0.75, opacity: 0.75, minFlow: 0.5, tipHardness: 0.45, tipPorosity: 0.25, grainScale: 0.45 },
+        { size: 18, flow: 1, opacity: 1, minFlow: 0.65, tipHardness: 0.7, tipPorosity: 0.1, grainScale: 0.35 },
       ],
       names: ['Vine charcoal', 'Willow charcoal', 'Charcoal pencil', 'Compressed charcoal'],
     },
-    textures: ['paper', 'coldpress', 'handmade', 'laid', 'cardboard'],
+    textures: ['tooth', 'roughtooth', 'laidtooth', 'coldtooth'],
     genes: {
-      tipForm: 'grainy', tipHardness: 0.5, tipRoughness: 0.6, tipPorosity: 0.4, spacing: 0.1, angleJitter: 0.3,
-      grainOn: true, grainType: 'paper', grainMode: 'height', grainDepth: 0.7, opacityControl: 'pressure', flow: 0.7,
+      tipForm: 'grainy', tipHardness: 0.6, tipRoughness: 0.7, tipPorosity: 0.15, spacing: 0.2, angleJitter: 1, minDiameter: 0.7,
+      grainOn: true, grainType: 'roughtooth', grainEachTip: true, grainMode: 'height', grainDepth: 1, grainScale: 0.4,
+      flowControl: 'pressure', flow: 0.9, minFlow: 0.55, opacityControl: 'off',
     },
     signature: {
-      tipForm: ['grainy', 'torn'], tipHardness: [0.3, 0.6], tipRoughness: [0.4, 0.8], grainOn: true,
-      grainDepth: [0.5, 1], opacityControl: ['pressure'], wetEdges: false, scatter: [0, 0.25], count: [1, 2], wetness: [0, 0],
+      tipForm: ['grainy', 'torn'], tipHardness: [0.35, 0.75], tipRoughness: [0.4, 0.9], grainOn: true, grainEachTip: true,
+      grainMode: ['height', 'linearHeight'], grainDepth: [0.8, 1], flow: [0.65, 1], flowControl: ['pressure'], minFlow: [0.4, 0.75],
+      opacityControl: ['off'], wetEdges: false, scatter: [0, 0.25], count: [1, 2], wetness: [0, 0],
     },
   },
   {
     id: 'chalk', name: 'Chalk', hint: 'Dry and broken, catching the paper; the mark turns with your stroke',
+    // spec 009: a coarse tooth and a low reach, so even full pressure skips the dips
     grades: {
       ends: [
-        { size: 10, tipRoughness: 0.5, tipPorosity: 0.35, flow: 0.7, grainDepth: 0.7, roundness: 0.8 },
-        { size: 22, tipRoughness: 0.85, tipPorosity: 0.55, flow: 0.95, grainDepth: 0.45, roundness: 0.5 },
+        { size: 10, tipRoughness: 0.5, tipPorosity: 0.15, flow: 0.65, minFlow: 0.6, roundness: 0.8, grainScale: 0.22 },
+        { size: 22, tipRoughness: 0.85, tipPorosity: 0.3, flow: 0.8, minFlow: 0.7, roundness: 0.5, grainScale: 0.35 },
       ],
       names: ['Hard pastel', 'Pastel', 'Soft pastel'],
     },
     textures: ['concrete', 'plaster', 'asphalt', 'stone', 'paper'],
     genes: {
-      tipForm: 'torn', tipHardness: 0.6, tipRoughness: 0.7, tipPorosity: 0.5, spacing: 0.15, roundness: 0.7,
-      grainOn: true, grainType: 'concrete', grainMode: 'subtract', grainDepth: 0.6, angleControl: 'direction',
+      tipForm: 'torn', tipHardness: 0.6, tipRoughness: 0.7, tipPorosity: 0.2, spacing: 0.25, roundness: 0.7, minDiameter: 0.7,
+      grainOn: true, grainType: 'concrete', grainEachTip: true, grainMode: 'height', grainDepth: 1, grainScale: 0.28,
+      angleControl: 'direction', flowControl: 'pressure', flow: 0.72, minFlow: 0.65, opacityControl: 'off',
     },
     signature: {
-      tipForm: ['torn'], tipRoughness: [0.5, 0.9], tipPorosity: [0.3, 0.7], grainOn: true,
+      tipForm: ['torn'], tipRoughness: [0.5, 0.9], tipPorosity: [0.1, 0.5], grainOn: true, grainEachTip: true,
+      grainMode: ['height', 'linearHeight'], flow: [0.5, 0.85], flowControl: ['pressure'], minFlow: [0.45, 0.8],
       angleControl: ['direction'], wetEdges: false, scatter: [0, 0.4], count: [1, 2], wetness: [0, 0],
     },
   },

@@ -125,6 +125,15 @@ const EXOTIC_TEXTURE = new Set(['colorDodge', 'colorBurn', 'linearBurn', 'hardMi
 const EXOTIC_DUAL = new Set(['colorDodge', 'colorBurn', 'linearBurn', 'hardMix', 'overlay'])
 
 /**
+ * How much a tip shows which way it points (0 round .. 1 squashed, ellipse or bristles). A round
+ * tip turned at random looks like a hand turning a pencil or a stick of charcoal (spec 009), so
+ * angle jitter only reads as fantasy, and is only capped, as far as the tip has a direction.
+ */
+export function tipOriented(b: Brush): number {
+  return b.tipForm === 'ellipse' || b.tipForm === 'bristly' ? 1 : Math.min(1, (1 - num(b, 'roundness')) * 2)
+}
+
+/**
  * How far a brush goes past what real art tools do (0 = pencil-like). Rainbow colour
  * shifts, heavy scatter, many dabs per spot, wild jitter and exotic modes all add up.
  * Used to place cards from realistic (left) to fantasy (right).
@@ -132,7 +141,8 @@ const EXOTIC_DUAL = new Set(['colorDodge', 'colorBurn', 'linearBurn', 'hardMix',
 export function fantasyScore(b: Brush): number {
   let f = 0
   if (b.colorOn) f += (num(b, 'hueJitter') / 0.5) * 1.5 + num(b, 'satJitter') * 0.5 + num(b, 'briJitter') * 0.4 + num(b, 'fgbgJitter') * 0.3 + Math.abs(num(b, 'purity')) * 0.3
-  f += (num(b, 'scatter') / 3) * 1.2 + ((num(b, 'count') - 1) / 5) * 0.6 + num(b, 'sizeJitter') * 0.4 + num(b, 'angleJitter') * 0.5 + num(b, 'roundJitter') * 0.3
+  const oriented = tipOriented(b)
+  f += (num(b, 'scatter') / 3) * 1.2 + ((num(b, 'count') - 1) / 5) * 0.6 + num(b, 'sizeJitter') * 0.4 + num(b, 'angleJitter') * 0.5 * oriented + num(b, 'roundJitter') * 0.3
   if (b.flipXJitter) f += 0.15
   if (b.flipYJitter) f += 0.15
   if (EXOTIC_BLEND.has(b.blendMode as string)) f += 0.4
@@ -160,7 +170,7 @@ function tame(c: Brush, genes: Gene[], loose = 0) {
   }
   cap('hueJitter', 0.02); cap('satJitter', 0.15); cap('briJitter', 0.15); cap('fgbgJitter', 0.3)
   if (may.has('purity')) { const p = 0.2 + loose * 0.8; c.purity = Math.max(-p, Math.min(p, num(c, 'purity'))) }
-  cap('scatter', 0.35); cap('count', 2); cap('countJitter', 0.2); cap('sizeJitter', 0.3); cap('angleJitter', 0.15); cap('roundJitter', 0.2)
+  cap('scatter', 0.35); cap('count', 2); cap('countJitter', 0.2); cap('sizeJitter', 0.3); cap('angleJitter', 0.15 + (1 - tipOriented(c)) * 0.85); cap('roundJitter', 0.2)
   cap('spacing', 0.3); cap('dualScatter', 0.8); cap('opacityJitter', 0.2); cap('flowJitter', 0.2)
   if (loose >= 0.5) return // modes, flips and fancy textures are allowed once a round is loose enough
   // realistic cards meet real surfaces (paper, fabric, stone), not patterns or bark
