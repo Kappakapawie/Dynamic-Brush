@@ -87,12 +87,14 @@ export const MATERIALS: Material[] = [
     id: 'watercolour', name: 'Watercolour', hint: 'Transparent washes that build up in layers, with wet edges',
     genes: {
       tipForm: 'splotch', tipHardness: 0.25, tipRoughness: 0.4, spacing: 0.06, flow: 0.35, wetEdges: true, size: 40,
-      grainOn: true, grainType: 'watercolour', grainMode: 'multiply', grainDepth: 0.5, colorOn: true, fgbgJitter: 0.3, colorPerTip: false,
+      grainOn: false, colorOn: true, fgbgJitter: 0.3, colorPerTip: false,
       granulation: 0.35, blooms: 0.4, bleed: 0.4,
     },
     signature: {
       tipForm: ['splotch'], tipHardness: [0, 0.4], flow: [0.2, 0.45], opacity: [0.3, 0.85], wetEdges: true, scatter: [0, 0.15], dualOn: false, wetness: [0, 0.8],
       granulation: [0.2, 1], blooms: [0, 0.8], bleed: [0.2, 1],
+      // wet looks are smooth (decision 0024): no paper grain or noise; granulation does the paper's work
+      grainOn: false, noise: false,
     },
   },
   {
@@ -124,10 +126,11 @@ export const MATERIALS: Material[] = [
     id: 'oil', name: 'Oil', hint: 'Thick, opaque paint that blends wet-into-wet with the colours under it',
     genes: {
       tipForm: 'bristly', tipHardness: 0.75, tipRoughness: 0.4, tipPorosity: 0.15, roundness: 0.6, spacing: 0.05, size: 34,
-      angleControl: 'direction', grainOn: true, grainType: 'canvas', grainMode: 'multiply', grainDepth: 0.3, flow: 0.9, opacity: 1, wetness: 0.7,
+      angleControl: 'direction', grainOn: true, grainType: 'canvas', grainMode: 'multiply', grainDepth: 0.1, flow: 0.9, opacity: 1, wetness: 0.7,
     },
     signature: {
       tipForm: ['bristly', 'splotch', 'round'], wetness: [0.35, 1], opacity: [0.85, 1], wetEdges: false,
+      grainDepth: [0, 0.15], noise: false, // wet paint: at most a faint canvas weave (decision 0024)
     },
   },
   {

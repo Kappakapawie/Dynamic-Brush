@@ -3,7 +3,7 @@
 Format: `- [source, YYYY-MM-DD] item`, newest at the top.
 
 
-- [user, 2026-12-05] Apply decision 0024 more widely: wet brushes (Watercolour, wet Oil/Gouache) still explore fine-noise textures (halftone, glitch, grit) and the 'noise' switch; consider keeping wet materials to smooth or soft textures.
+- [user, 2026-12-05] Decisions 0024/0025 done for Watercolour and Oil. Left: Gouache when it gets wet (wetness > 0.3) still keeps its grain and may explore noisy textures; fade grain out as wetness rises?
 - [research, 2026-12-05] From the Creative Market bestsellers: watercolour paper backgrounds and stamp brushes (AquaReal ships both); export a themed pack with its paper and palette; a lettering material (smooth pressure, tapered ends); show brushes on a finished example picture.
 - [user, 2026-12-04] Wet mixing (M4) as ONE wetness scale, like oil paint: very wet = runny (blends very easily with the colours under it; nothing moves after the stroke), wet = smears and mixes, firm = a little pick-up with edges and bristle marks, dry = just paints over. Throwaway demo published to choose by eye; export target (Photoshop Mixer Brush) still to settle.
 - [spec 003, 2026-12-03] Optional colourful underpainting behind cards (prototype in `tools/explore-sheet.ts`; the user preferred the strips)

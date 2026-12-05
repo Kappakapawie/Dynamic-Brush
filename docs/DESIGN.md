@@ -53,8 +53,9 @@ the stroke in the stroke's average colour, pigment gathers at the rim) and **ink
 the stroke's box with cached noise tiles, so live drawing stays as fast as plain watercolour.
 Photoshop can't store them: export writes the closest settings (granulation → watercolour
 paper texture, bleed above 0.3 → wet edges) and the export panel lists what is preview only.
-Wet effects stay smooth (decision 0024): soft clumps, halos and pooled rims; fine noise is for
-dry media only.
+Wet effects stay smooth (decisions 0024, 0025): soft clumps, halos and pooled rims; fine noise
+and paper grain are for dry media only, so Watercolour has no grain and Oil at most a faint
+canvas weave.
 
 ## Materials (spec 004)
 

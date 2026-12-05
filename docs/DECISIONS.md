@@ -73,3 +73,6 @@ The two best-selling Procreate packs on Creative Market are a realistic watercol
 
 ## 0024: Wet looks come from smooth clumps and runny liquid, never from fine noise
 The user's rule after the watercolour lost its wet look: show wetness as soft clumps of pigment, smooth halos, pooled darker rims and colours running into each other. Fine per-pixel noise or grit reads as dry pigment and does the opposite. Wet effects (granulation, bleed, blooms, wet mixing) must stay smooth; noise belongs to dry media (pencil, charcoal, chalk, spray).
+
+## 0025: Paper grain is dry too: Watercolour has none, Oil at most a faint weave
+The user added that grain also works against the wet look. Watercolour no longer has a paper grain or noise (its granulation does the paper's work, as soft clumps); Oil keeps at most a faint canvas weave (depth up to 0.15) and no noise. Gouache, when it explores wetness, still may have grain (backlog).
