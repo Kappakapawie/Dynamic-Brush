@@ -67,3 +67,11 @@
   the left column only mixes the tool's own textures. Spec: `docs/specs/008-texture-mixing.md`.
 - Status: done (2026-12-05): spec 008 built: real photo-scan textures, 12 dream textures,
   real left / unreal right, always-new textures, six mix modes including collage.
+
+## M7: Every mark has texture
+- Goals: G1, G2, G3
+- Done when: every material has a realistic paper response by default (not only the Texture
+  material): dry media catch the tooth by pressure with fine, two-tone specks that stay fixed
+  to the paper; wet media pool, edge or stay flat as the real medium does; and the response
+  exports as Photoshop texture settings. Dry media first: `docs/specs/009-every-mark-has-texture.md`.
+- Status: planned (spec 009 drafted, awaiting approval)
