@@ -263,6 +263,14 @@
     if (current?.parent != null) gotoSnap(current.parent)
   }
 
+  /** The head menu: Explore and Fine-tune are both explore rounds (small changes or not); Step by step is the advanced mode. */
+  const tab = $derived<'explore' | 'fine' | 'steps'>(mode === 'steps' ? 'steps' : fine ? 'fine' : 'explore')
+  function setTab(t: 'explore' | 'fine' | 'steps') {
+    if (t === 'steps') { setMode('steps'); return }
+    fine = t === 'fine'
+    setMode('explore')
+  }
+
   function setMode(m: Mode) {
     if (m === mode) return
     if (m === 'steps') {
@@ -520,6 +528,11 @@
         <span class="muted">{[...kept.map((k) => '🔒' + k), ...work.map((k) => '✎' + k), ...pushes.map((k) => '➜' + k)].join(' ')}</span>
       </button>
       <div class="sidebody">
+        <div class="tabs" role="tablist" aria-label="How the next cards change">
+          <button class="tab" role="tab" aria-selected={tab === 'explore'} class:active={tab === 'explore'} onclick={() => setTab('explore')} title="Explore: nine whole brushes every round; click the one you like">Explore</button>
+          <button class="tab" role="tab" aria-selected={tab === 'fine'} class:active={tab === 'fine'} onclick={() => setTab('fine')} title="Fine-tune: only small changes around the brush you picked">Fine-tune</button>
+          <button class="tab" role="tab" aria-selected={tab === 'steps'} class:active={tab === 'steps'} onclick={() => setTab('steps')} title="Advanced: vary one group of Photoshop settings at a time">Step by step</button>
+        </div>
         {#if mode === 'explore'}
           <section>
             <h4 title="Steer what the next nine cards change. Click a part to cycle it">Steer · click to cycle</h4>
@@ -569,15 +582,6 @@
           </section>
         {/if}
 
-        <section>
-          <h4 title="Your tool. Every card keeps what makes it this tool; Become… swaps the tool and keeps what you bred (texture, colour, spread)">Material · {material.name}</h4>
-          <div class="chips">
-            {#each MATERIALS.filter((m) => m.id !== material.id) as m (m.id)}
-              <button class="chip become" data-material={m.id} onclick={() => becomeMaterial(m.id)} title={`Become ${m.name}: ${m.hint}. Keeps your texture, colour and spread`}>{m.name}</button>
-            {/each}
-          </div>
-          <p class="legend muted">Become… another tool, keeping what you bred</p>
-        </section>
 
         <section>
           <h4 title="Push the brush in a direction. Switch on as many as you like; they work from the next card you click">Push · click to switch on</h4>
@@ -594,15 +598,10 @@
           <h4>Options</h4>
           <div class="chips">
             {#if mode === 'explore'}
-              <button class="chip" class:kept={fine} onclick={() => (fine = !fine)} title="Only small changes from now on">{fine ? '✓ ' : ''}Fine-tune</button>
               <button class="chip" class:kept={lively} onclick={() => (lively = !lively)} title="Prefer brushes with layering and colour life, not just different ones">{lively ? '✓ ' : ''}Lively</button>
             {/if}
             <button class="chip" onclick={playAll} title="Play the drawing demo on all nine cards">▶ Play all</button>
             <button class="chip" class:kept={simulate} onclick={() => (simulate = !simulate)} title="With a mouse, slow strokes press harder">{simulate ? '✓ ' : ''}Mouse pressure</button>
-          </div>
-          <div class="modes">
-            <button class="mode" class:active={mode === 'explore'} onclick={() => setMode('explore')} title="Explore: nine whole brushes every round; click the one you like">Explore</button>
-            <button class="mode" class:active={mode === 'steps'} onclick={() => setMode('steps')} title="Advanced: vary one group of Photoshop settings at a time">Step by step</button>
           </div>
         </section>
 
@@ -610,6 +609,16 @@
           Click a card to breed from it · drag on a card to scribble, it repeats on all nine · ＋ picks 2-3 to cross ·
           keys 1-9, E, Backspace{#if lastRender !== null} · drawn in {lastRender} ms{/if}
         </p>
+
+        <section>
+          <h4 title="Your tool. Every card keeps what makes it this tool; Become… swaps the tool and keeps what you bred (texture, colour, spread)">Material · {material.name}</h4>
+          <div class="chips">
+            {#each MATERIALS.filter((m) => m.id !== material.id) as m (m.id)}
+              <button class="chip become" data-material={m.id} onclick={() => becomeMaterial(m.id)} title={`Become ${m.name}: ${m.hint}. Keeps your texture, colour and spread`}>{m.name}</button>
+            {/each}
+          </div>
+          <p class="legend muted">Become… another tool, keeping what you bred</p>
+        </section>
       </div>
     </aside>
 
@@ -723,9 +732,10 @@
   .chip.step:not(.seen) { color: var(--muted); }
   .legend { font-size: 11px; margin: 6px 0 0; }
   .heartline .heart { color: #ff6b81; font-size: 14px; }
-  .modes { display: flex; gap: 4px; margin-top: 10px; }
-  .mode { border-radius: 99px; padding: 4px 11px; font-size: 12px; background: transparent; color: var(--muted); }
-  .mode.active { color: var(--text); border-color: var(--accent); }
+  /* the head menu stays at the top while the panel scrolls, covering what scrolls under it */
+  .tabs { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); position: sticky; top: -14px; z-index: 2; box-shadow: 0 -14px 0 14px var(--bg), 0 0 0 14px var(--bg); }
+  .tab { flex: 1; border: 0; border-radius: 7px; padding: 6px 4px; font-size: 12px; background: transparent; color: var(--muted); white-space: nowrap; }
+  .tab.active { background: var(--bg, #1a1a1e); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
   .foot { font-size: 11px; margin: auto 0 0; line-height: 1.5; }
   .strokebar { display: flex; align-items: center; gap: 8px; min-height: 28px; margin: 0 0 6px; font-size: 12px; }
   .strokebar.mine { color: var(--accent); }

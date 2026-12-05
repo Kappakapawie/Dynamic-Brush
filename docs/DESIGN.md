@@ -190,7 +190,10 @@ Each palette has one second colour and paper and four brush colours (`brushes`):
 active palette moves to its next brush colour, dots next to the palette name show which one is
 on, and Shuffle steps through every brush colour of a palette before the next palette. Then as swatch
 buttons (name on hover, the active theme's name next to them), 🎲 and Plain paper. A side
-panel holds the steering:
+panel holds the steering. At its top a **head menu** (tabs that stay put while the panel
+scrolls) chooses how the next cards change and what the panel shows: **Explore** (nine whole
+brushes), **Fine-tune** (only small changes; same controls) and **Step by step** (steps and
+locks). Below it:
 
 - **Stroke bar** (above the cards, always there): says whether the cards play the standard
   test stroke or your scribble (and how many lines), with Undo last line and ↺ Default stroke.
@@ -204,7 +207,8 @@ panel holds the steering:
 - **Push**: chips like Steer. Switch on as many as you like (an opposite, e.g. Smoother for
   Rougher, switches its partner off); they stay on and every round pushes a bit further their
   way. Several pushes add up into one combined push (`combineNudges`, `OPPOSITE_NUDGE`).
-- **Options**: Fine-tune, Lively, Play all, Mouse pressure, Explore / Step by step.
+- **Options**: Lively (in Explore and Fine-tune), Play all, Mouse pressure.
+- **Material** (at the very bottom): the current tool and Become… the others.
 - The ♥ "Seems special" chips appear under Steer; Step by step shows its steps and locks there.
 
 Below 860 px the panel folds into a "Steer ▾" bar above the cards; below 560 px the grid has

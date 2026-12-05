@@ -82,3 +82,6 @@ The user wanted watercolour textures, not only simulated effects. Six smooth tex
 
 ## 0027: Textures run from the tool's own (left) to others (right)
 The user's idea: the left cards always show the tool's original, realistic textures; to the right they get more creative and explore other textures and patterns. Each material lists its own textures (Texture has none and explores all). Realistic cards always use one of them (sometimes a different one); in-between cards lean to them in early rounds; fantasy cards mostly switch to other textures (real surfaces first, anything once rounds are hot). Placement puts a card with a foreign texture right of every card using the tool's own.
+
+## 0028: A head menu for Explore / Fine-tune / Step by step; Material at the bottom
+The user wanted Fine-tune and Lively as a head menu that changes what the panel shows, and the materials at the very bottom. Chosen with the user: three tabs at the top of the side panel (Explore, Fine-tune, Step by step); Lively stays a switch inside Explore and Fine-tune, because it combines with either. The old Fine-tune chip and the Explore / Step by step buttons are gone.
