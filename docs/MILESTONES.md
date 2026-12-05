@@ -61,7 +61,8 @@
 
 ## M6: Texture mixing
 - Goals: G1, G2, G3
-- Done when: Explore breeds brushes whose texture is a merge of two textures (multiply,
+- Done when: the Texture material is real on the left and spacey on the right, every round
+  shows new textures, and Explore breeds brushes whose texture is a merge of two textures (multiply,
   overlay, big + small, inside, morph), baked into one pattern so Photoshop gets it exactly;
   the left column only mixes the tool's own textures. Spec: `docs/specs/008-texture-mixing.md`.
 - Status: planned (spec 008 waiting for approval).

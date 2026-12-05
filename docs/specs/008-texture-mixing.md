@@ -1,7 +1,7 @@
 Status: ready-for-agent
 Blocked by: None
 
-# 008: Texture mixing
+# 008: Texture mixing, and a Texture material that is all about the texture
 
 Milestone: M6 (Texture mixing). Goals: G1 (more surprising brushes without sliders), G2 (the
 mix exports exactly), G3 (rounds stay fast).
@@ -13,7 +13,37 @@ combined two. But our textures are generated: two of them can be merged into a n
 and baked into that one pattern. The user: "if you did some texture merging into a new
 texture, then the possibilities are endless".
 
+The user, on the Texture material: "it really should be all about the texture - so left side
+is realistic textures as paper, leaves, tire tracks, asphalt, bark, stone, cardboard, skin,
+hair / fur. you name it. And the right side should be rather unrealistic textures - way more
+spacy and creative - something you might not find in nature." And: "the exploration of
+textures kinda stagnates - I want it to always look for new textures unless fine-tune or
+texture is locked." Today a texture is only replaced now and then, so rounds keep showing
+the same bark; and leaves, bark and fur count as "fancy" while they are real surfaces.
+
 ## Solution
+
+### Part A: real on the left, unreal on the right, always new
+
+A1. **Two texture worlds.**
+   - **Real** (`REAL_GRAINS`): everything you find in the world: paper, fabric, natural (bark,
+     leaves, fur...), mineral, built, liquid, wash, organic, plus new real ones: **tyre tracks,
+     hair, fallen leaves, gravel, rope, fish scales, tree rings, peeling paint**.
+   - **Unreal** (`FANCY_GRAINS`): things not found in nature: cosmic, the graphic patterns, and
+     a new **dream** group of spacey textures: **aurora, wormhole, fractal, plasma, galaxy
+     spiral, lightning, iridescent film, sound waves, topographic contours, moiré, kaleidoscope,
+     liquid chrome**. (82 → about 90 textures.)
+A2. **The Texture material is all about the texture.** Left (realistic) cards: always a real
+   texture. In between: real early, then either. Right (fantasy) cards: always an unreal one
+   (or, with mixing, a mix with at least one unreal texture). The tip, colour and motion of a
+   Texture card change little; the texture is what explores.
+A3. **Always new textures.** In Explore, every new card gets a texture different from the card
+   you picked, and no two cards in a round share one, for every material (graded materials
+   choose among their own textures on the left; a tool with a single own texture keeps it).
+   Textures stay put when the Texture part is kept/locked, in Fine-tune, and on the close card
+   ("A little different").
+
+### Part B: mixing
 
 1. **A second texture on the brush** (Grain part, new settings, appended last; off by default):
    - `mixOn`: mixing on/off.
@@ -36,8 +66,9 @@ texture, then the possibilities are endless".
    cards with `+` whose textures differ gives some children the first card's texture mixed
    with the second card's.
 4. **Columns (as decision 0027 and spec 007).** Left (true to the tool) cards may only mix two
-   of the tool's own textures (pencil: paper + laid), or none. In-between cards lean to own
-   textures early. Fantasy cards mix anything, more often as rounds heat up.
+   of the tool's own textures (pencil: paper + laid), or none; for the Texture material, two
+   real textures. In-between cards lean to own textures early. Fantasy cards mix anything,
+   more often as rounds heat up.
 5. **Labels and Fine-tune.** A mixed card reads "paper × laid texture" (inside: "moss in bark
    texture"). Fine-tune shows the mix settings in the Grain part (texture pickers like the
    first texture).
@@ -46,6 +77,9 @@ texture, then the possibilities are endless".
 
 ## Tickets
 
+0. **Part A.** New real and dream textures; regroup `REAL_GRAINS`/`FANCY_GRAINS`; Texture
+   material column rules; a fresh, unique texture per card unless the texture is kept, in
+   Fine-tune or on the close card.
 1. **Engine.** Genes; merged tile in `grain.ts` (five modes, seamless at every `mixScale`);
    cache key; pixel-equal when off.
 2. **Breeding.** Mix genes in the Grain step; `+` crossing makes mixes; column rules for own
@@ -55,6 +89,12 @@ texture, then the possibilities are endless".
 4. **Docs.** DESIGN, DECISIONS, MILESTONES (M6), SESSION_LOG.
 
 ## Testing decisions
+
+- Unit (part A): Texture material: over 10 rounds, left cards always real, right cards always
+  unreal; in Explore no card repeats the picked card's texture and no two cards in a round
+  share one; with Texture kept, or in Fine-tune, the texture stays. Every new texture tiles
+  seamlessly and builds under 40 ms.
+- Visual (part A): a sheet of the new real and dream textures, judged by eye.
 
 - Unit: `mixOn` false and a brush saved without the settings are pixel-equal to today.
 - Unit: every mode at every `mixScale` tiles seamlessly (left edge matches right edge, top
