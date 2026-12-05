@@ -55,4 +55,5 @@
 - Done when: the media that sell best on Creative Market look real in our cards: an alcohol
   Marker material and a Watercolour that granulates, blooms and bleeds, exported as close as
   Photoshop allows (preview-only effects named). Spec: `docs/specs/006-marker-and-watercolour.md`.
-- Status: planned. Progress (2026-12-05): spec 006 written, waiting for approval.
+- Status: active. Progress (2026-12-05): spec 006 built (Marker, watercolour granulation,
+  blooms, bleed). Left: the user judges the look; next bestseller media from the backlog.

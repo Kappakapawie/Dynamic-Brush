@@ -2,6 +2,20 @@
 
 Newest at the top. Each entry: date, done, next, blockers, spec status.
 
+## 2026-12-05 (spec 006: Marker and richer watercolour)
+
+- **Done:** Looked at the Creative Market Procreate bestsellers (the page itself is behind a
+  bot check; sales counts came from search results). Spec 006 (decision 0023), from the
+  #1 (AquaReal watercolour) and #3 (Marker Studio alcohol markers): new Marker material;
+  Watercolour granulates, blooms and bleeds; ink pools at a marker's ends. Export writes the
+  closest Photoshop settings and names the preview-only effects. Milestone M5 added.
+  103 unit tests, e2e passes. The texture-speed test failed once while all test files ran at
+  once (CPU contention); it passes alone and on a rerun.
+- **Next:** The user judges the Marker and Watercolour cards; more bestseller media from the
+  backlog (paper backgrounds, stamps, lettering).
+- **Blockers:** None.
+- **Spec status:** 006 done.
+
 ## 2026-12-04 (spec 005: wet mixing)
 
 - **Done:** Spec 005 (decision 0022). New `wetness` gene: dry paints over, wet picks up and
